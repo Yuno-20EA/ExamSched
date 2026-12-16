@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExamSched — 02 Algorithm Pipeline</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f5f5f5; --paper-2: #ececec; --ink: #2d3142; --muted: #4f5d75;
+    --soft: #5a6580; --rule: rgba(45,49,66,0.14); --accent: #bf4520;
+    --accent-tint: rgba(191,69,32,0.08); --link: #2e5aa8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; padding: 36px 24px; display: flex; justify-content: center; }
+  .wrap { max-width: 1020px; width: 100%; }
+  .eyebrow { font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); margin-bottom: 6px; }
+  h1 { font-family: 'Instrument Serif', serif; font-size: 32px; font-weight: 400; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+  .board { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+  svg { width: 100%; height: auto; display: block; }
+  .lbl { font-family: 'Geist', sans-serif; font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+  .sublbl { font-family: 'Geist Mono', monospace; font-size: 10px; fill: var(--muted); }
+  .tag { font-family: 'Geist Mono', monospace; font-size: 9px; font-weight: 600; letter-spacing: 0.12em; fill: var(--soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">EXAMSCHED · COMBINATORIAL OPTIMIZATION PIPELINE · T1–T6</div>
+  <h1>Conflict Graph Coloring, Metaheuristic Refinement &amp; Room Flow</h1>
+  <p class="sub">End-to-end deterministic pipeline (fixed seed R4) producing schedule, Min-Cut diagnostics, and <code>ω(G) ≤ χ_f(G) ≤ χ(G)</code> bounds.</p>
+  <div class="board">
+    <svg viewBox="0 0 960 360" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d3142"/>
+        </marker>
+        <marker id="arr-link" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#2e5aa8"/>
+        </marker>
+      </defs>
+
+      <!-- Stage 1 -->
+      <rect x="20" y="36" width="160" height="96" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.5"/>
+      <text x="32" y="56" class="tag">STAGE 1 · MODEL</text>
+      <text x="32" y="76" class="lbl">Conflict Graph</text>
+      <text x="32" y="94" class="sublbl">G = (M, E)</text>
+      <text x="32" y="112" class="sublbl">CSR sparse adj</text>
+
+      <line x1="180" y1="84" x2="210" y2="84" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- Stage 2 -->
+      <rect x="214" y="36" width="170" height="96" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.5"/>
+      <text x="226" y="56" class="tag">STAGE 2 · CONSTRUCT</text>
+      <text x="226" y="76" class="lbl">Welsh-Powell / DSATUR</text>
+      <text x="226" y="94" class="sublbl">Initial k-coloring</text>
+      <text x="226" y="112" class="sublbl">Feasible UB₀</text>
+
+      <line x1="384" y1="84" x2="414" y2="84" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- Stage 3 (Focal) -->
+      <rect x="418" y="28" width="200" height="112" rx="8" fill="var(--accent-tint)" stroke="#bf4520" stroke-width="2"/>
+      <text x="430" y="48" class="tag" style="fill:#bf4520">STAGE 3 · OPTIMIZE (FOCAL)</text>
+      <text x="430" y="70" class="lbl">Kempe Chain + SA / Tabu</text>
+      <text x="430" y="90" class="sublbl">Incremental ΔΠ penalty</text>
+      <text x="430" y="108" class="sublbl">Lean 4 verified moves</text>
+      <text x="430" y="126" class="sublbl">Special needs (F6)</text>
+
+      <line x1="618" y1="84" x2="648" y2="84" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- Stage 4 -->
+      <rect x="652" y="36" width="142" height="96" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.5"/>
+      <text x="664" y="56" class="tag">STAGE 4 · FLOW</text>
+      <text x="664" y="76" class="lbl">Edmonds-Karp</text>
+      <text x="664" y="94" class="sublbl">Max-Flow / Min-Cut</text>
+      <text x="664" y="112" class="sublbl">Bottleneck rooms</text>
+
+      <line x1="794" y1="84" x2="824" y2="84" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- Stage 5 -->
+      <rect x="828" y="36" width="116" height="96" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.5"/>
+      <text x="840" y="56" class="tag">STAGE 5 · ASSIGN</text>
+      <text x="840" y="76" class="lbl">Hopcroft-Karp</text>
+      <text x="840" y="94" class="sublbl">Bipartite match</text>
+      <text x="840" y="112" class="sublbl">Exam → Room</text>
+
+      <!-- Lower Verification & Bounds Track -->
+      <rect x="214" y="204" width="404" height="116" rx="8" fill="#f5f5f5" stroke="#2e5aa8" stroke-width="1.5"/>
+      <text x="230" y="226" class="tag" style="fill:#2e5aa8">LOWER BOUND &amp; EXACT ORACLE VERIFICATION (M4 · M7 · R1)</text>
+      <text x="230" y="250" class="lbl">Clique ω(G) + Column Generation χ_f(G) + ILP / Exact Solver (600s)</text>
+      <text x="230" y="272" class="sublbl">Certifies gap = (UB − LB) / UB · Toronto (≤15%) &amp; ITC 2007 (≥8/12)</text>
+      <text x="230" y="294" class="sublbl">3-Tier Conclusion: Exact | Certified Heuristic | Empirical</text>
+
+      <rect x="652" y="204" width="292" height="116" rx="8" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.5"/>
+      <text x="668" y="226" class="tag">DIAGNOSTIC OUTPUT (R6 · R7)</text>
+      <text x="668" y="250" class="lbl">Step-by-Step Explanation &amp; Export</text>
+      <text x="668" y="272" class="sublbl">• Timetable &amp; Room Sheet (PDF/XLSX)</text>
+      <text x="668" y="294" class="sublbl">• Min-Cut &amp; Conflict Graph JSON</text>
+
+      <line x1="100" y1="132" x2="100" y2="262" stroke="#2e5aa8" stroke-width="1.5"/>
+      <line x1="100" y1="262" x2="210" y2="262" stroke="#2e5aa8" stroke-width="1.5" marker-end="url(#arr-link)"/>
+      <line x1="518" y1="140" x2="518" y2="200" stroke="#2e5aa8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-link)"/>
+      <line x1="886" y1="132" x2="886" y2="200" stroke="#4f5d75" stroke-width="1.5" marker-end="url(#arr)"/>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

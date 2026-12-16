@@ -1,0 +1,17 @@
+{
+  "project": "ExamSched",
+  "todoFile": "setting_env/TODO.md",
+  "autoCommit": false,
+  "autoPush": false,
+  "allowedCommands": [
+    "pytest",
+    "ruff",
+    "mypy",
+    "bandit",
+    "pip-audit",
+    "lake build"
+  ],
+  "branchPrefix": "sleepytoken/",
+  "maxTasksPerSession": 2,
+  "requireCleanWorkingTree": false
+}

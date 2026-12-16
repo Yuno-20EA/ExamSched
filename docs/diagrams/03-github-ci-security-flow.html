@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExamSched — 03 GitHub CI &amp; Security Flow</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f5f5f5; --paper-2: #ececec; --ink: #2d3142; --muted: #4f5d75;
+    --soft: #5a6580; --rule: rgba(45,49,66,0.14); --accent: #bf4520;
+    --accent-tint: rgba(191,69,32,0.08); --link: #2e5aa8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; padding: 36px 24px; display: flex; justify-content: center; }
+  .wrap { max-width: 960px; width: 100%; }
+  .eyebrow { font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); margin-bottom: 6px; }
+  h1 { font-family: 'Instrument Serif', serif; font-size: 32px; font-weight: 400; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+  .board { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+  svg { width: 100%; height: auto; display: block; }
+  .lbl { font-family: 'Geist', sans-serif; font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+  .sublbl { font-family: 'Geist Mono', monospace; font-size: 10px; fill: var(--muted); }
+  .tag { font-family: 'Geist Mono', monospace; font-size: 9px; font-weight: 600; letter-spacing: 0.12em; fill: var(--soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">EXAMSCHED · DEVSECOPS · R5 &amp; R9 COMPLIANCE</div>
+  <h1>Git Pull Request, CI Matrix &amp; Multi-Layer Security Gate</h1>
+  <p class="sub">No direct push to <code>main</code>. Every PR passes local pre-commit, CI quality/proof checks, and automated SAST/SCA/secret scans.</p>
+  <div class="board">
+    <svg viewBox="0 0 900 340" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d3142"/>
+        </marker>
+      </defs>
+
+      <!-- Local Pre-commit -->
+      <rect x="24" y="108" width="180" height="120" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.5"/>
+      <text x="38" y="130" class="tag">1. LOCAL PRE-COMMIT</text>
+      <text x="38" y="152" class="lbl">Developer Branch</text>
+      <text x="38" y="172" class="sublbl">• gitleaks / PII guard</text>
+      <text x="38" y="190" class="sublbl">• ruff format &amp; lint</text>
+      <text x="38" y="208" class="sublbl">• scripts/security_check</text>
+
+      <line x1="204" y1="168" x2="246" y2="168" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- Pull Request Gate -->
+      <rect x="250" y="128" width="140" height="80" rx="8" fill="var(--accent-tint)" stroke="#bf4520" stroke-width="2"/>
+      <text x="264" y="150" class="tag" style="fill:#bf4520">2. PR TRIGGER</text>
+      <text x="264" y="172" class="lbl">Pull Request</text>
+      <text x="264" y="190" class="sublbl">≥1 Reviewer (R9)</text>
+
+      <!-- Branching to CI and Security -->
+      <line x1="390" y1="150" x2="444" y2="86" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+      <line x1="390" y1="186" x2="444" y2="246" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- CI Workflow -->
+      <rect x="448" y="24" width="240" height="124" rx="8" fill="#f5f5f5" stroke="#2e5aa8" stroke-width="1.6"/>
+      <text x="464" y="46" class="tag" style="fill:#2e5aa8">3A. CI WORKFLOW (ci.yml)</text>
+      <text x="464" y="68" class="lbl">Build, Type, Test &amp; Lean</text>
+      <text x="464" y="88" class="sublbl">• ruff + mypy --strict</text>
+      <text x="464" y="106" class="sublbl">• pytest --cov=core (≥85%)</text>
+      <text x="464" y="124" class="sublbl">• tsc --noEmit + vite build</text>
+      <text x="464" y="140" class="sublbl">• lake build (0 sorry)</text>
+
+      <!-- Security Workflow -->
+      <rect x="448" y="188" width="240" height="124" rx="8" fill="#f5f5f5" stroke="#bf4520" stroke-width="1.6"/>
+      <text x="464" y="210" class="tag" style="fill:#bf4520">3B. SECURITY (security.yml)</text>
+      <text x="464" y="232" class="lbl">SAST, SCA &amp; Secrets</text>
+      <text x="464" y="252" class="sublbl">• GitHub CodeQL (Py + TS)</text>
+      <text x="464" y="270" class="sublbl">• Bandit + pip-audit</text>
+      <text x="464" y="288" class="sublbl">• npm audit + Gitleaks</text>
+      <text x="464" y="304" class="sublbl">• Dependabot weekly PRs</text>
+
+      <!-- Merge to Main -->
+      <line x1="688" y1="86" x2="736" y2="152" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+      <line x1="688" y1="246" x2="736" y2="184" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <rect x="740" y="128" width="136" height="80" rx="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="2"/>
+      <text x="754" y="150" class="tag">4. PROTECTED</text>
+      <text x="754" y="172" class="lbl">main branch</text>
+      <text x="754" y="190" class="sublbl">All checks green</text>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

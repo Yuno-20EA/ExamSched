@@ -1,0 +1,54 @@
+---
+name: ExamSched-Academic-Minimal
+version: 1.0.0
+reference: awesome-design-md/vercel (refined for Academic & Combinatorial Optimization Dashboard)
+description: High-contrast, minimal academic data dashboard design system for ExamSched (Đề tài 20 – VJU-VNU), emphasizing crisp tabular numbers, conflict-graph clarity, and zero visual clutter.
+---
+
+# ExamSched Design System (`DESIGN.md`)
+
+## 1. Design Philosophy
+- **Academic & High-Contrast Minimalism:** Inspired by Vercel's stark `#171717` ink on `#ffffff` canvas with hairline `#ebebeb` borders. Every pixel serves data legibility: exam schedules, conflict graphs $G=(M,E)$, optimality certificates ($LB, UB, \text{gap}$), and Min-Cut room-capacity diagnostics.
+- **1-Accent Discipline:** Reserve `#0070f3` (primary link/action) and `#bf4520` (editorial focal/conflict alert) for key states. Avoid decorative gradients in data tables and graphs.
+- **Tabular Precision:** All numerical metrics (durations, $\chi(G)$, $\chi_f(G)$, gap %, runtime ms) MUST use `font-variant-numeric: tabular-nums` with `Geist Mono` / `JetBrains Mono`.
+
+## 2. Color Tokens
+```yaml
+colors:
+  canvas: "#ffffff"
+  canvas-soft: "#fafafa"
+  canvas-elevated: "#f5f5f5"
+  ink-primary: "#171717"
+  ink-secondary: "#4d4d4d"
+  ink-muted: "#737373"
+  hairline: "#ebebeb"
+  hairline-strong: "#d4d4d4"
+  accent-primary: "#0070f3"
+  accent-primary-soft: "#eff6ff"
+  accent-focal: "#bf4520"
+  accent-focal-soft: "#fff1ed"
+  status-optimal: "#16a34a"
+  status-optimal-soft: "#f0fdf4"
+  status-warning: "#d97706"
+  status-warning-soft: "#fffbeb"
+  status-conflict: "#dc2626"
+  status-conflict-soft: "#fef2f2"
+```
+
+## 3. Typography
+- **UI & Headings:** `Geist`, `Inter`, `system-ui`, `-apple-system`, `sans-serif`
+  - `display-lg`: `28px` / `600` / `-0.03em`
+  - `heading-md`: `18px` / `600` / `-0.02em`
+  - `body-sm`: `14px` / `400` / `20px`
+- **Data, Proofs & Metrics:** `Geist Mono`, `JetBrains Mono`, `ui-monospace`, `monospace`
+  - `metric-lg`: `24px` / `600` / `tabular-nums`
+  - `caption-mono`: `12px` / `400` / `16px`
+
+## 4. Layout & Components
+- **Grid & Spacing:** 4px base unit (`4, 8, 12, 16, 24, 32`).
+- **Cards & Panels:** `1px solid #ebebeb`, `border-radius: 8px`, flat surface (`box-shadow: none` by default; subtle `0 1px 2px rgba(0,0,0,0.04)` on interactive popovers).
+- **Data Tables (Timetables, Room Allocation, Benchmarks):**
+  - Sticky header (`#fafafa`), `1px solid #ebebeb` row dividers, compact `36px` row height, monospace IDs and numeric columns right-aligned.
+- **Graph & Min-Cut Visualizer:**
+  - Conflict edges: `#d4d4d4` normal, `#dc2626` active Kempe/conflict violation, `#bf4520` Min-Cut bottleneck edge.
+  - Optimality Badge: Displays `LB`, `UB`, `Gap (%)`, and 3-tier conclusion status (`Exact`, `Certified Heuristic`, `Empirical`).

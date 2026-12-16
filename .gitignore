@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+mutmut-stats.db
+.mutmut-cache/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Lean 4
+lean/.lake/
+
+# Knowledge graph (regenerated locally via `graphify update .`)
+graphify-out/
+
+# Secrets & Sensitive Data (R5)
+.env
+.env.*
+!.env.example
+data/raw/
+*.pem
+*.key
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
