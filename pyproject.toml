@@ -8,6 +8,7 @@ dependencies = [
     "fastapi>=0.115.0,<1.0.0",
     "uvicorn[standard]>=0.32.0,<1.0.0",
     "pydantic>=2.9.0,<3.0.0",
+    "python-multipart>=0.0.9,<1.0.0",
     "openpyxl>=3.1.5,<4.0.0",
     "reportlab>=4.2.5,<5.0.0",
     "numpy>=2.0.0,<3.0.0",
@@ -61,3 +62,13 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.bandit]
 targets = ["core", "backend"]
 exclude_dirs = ["tests", ".venv"]
+
+[tool.mutmut]
+source_paths = ["core"]
+only_mutate = ["core/coloring/greedy.py"]
+also_copy = ["benchmarks"]
+pytest_add_cli_args = ["-o", "addopts="]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_coloring.py",
+    "tests/unit/test_models.py",
+]

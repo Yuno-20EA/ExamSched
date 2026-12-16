@@ -1,9 +1,10 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-COPY pyproject.toml ./
+COPY pyproject.toml README.md ./
 COPY core ./core
 COPY backend ./backend
+COPY benchmarks ./benchmarks
 
 RUN pip install --no-cache-dir -e .
 

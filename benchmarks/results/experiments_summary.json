@@ -1,0 +1,147 @@
+{
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24,
+    "python": "3.12.16"
+  },
+  "n1_toronto": [
+    {
+      "dataset": "car-f-92",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "car-s-91",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "ear-f-83",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "hec-s-92",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "kfu-s-93",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "lse-f-91",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "pur-s-93",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "rye-s-93",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "sta-f-83",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "tre-s-92",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "uta-s-92",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "ute-s-92",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "yor-f-83",
+      "status": "missing_files"
+    }
+  ],
+  "n2_itc2007": [
+    {
+      "dataset": "exam_comp_set1.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set2.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set3.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set4.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set5.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set6.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set7.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set8.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set9.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set10.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set11.exam",
+      "status": "missing_files"
+    },
+    {
+      "dataset": "exam_comp_set12.exam",
+      "status": "missing_files"
+    }
+  ],
+  "n3_solver_comparison": [
+    {
+      "dataset": "rand_14e_60s_seed42",
+      "num_exams": 14,
+      "slots_used_ilp": 14,
+      "toronto_penalty_sa": 18.967,
+      "clique_lb_omega": 14,
+      "fractional_lb_ceil": 14,
+      "solver_lb": 14,
+      "gap": 0.0,
+      "ilp_time_ms": 5.51
+    },
+    {
+      "dataset": "rand_20e_90s_seed43",
+      "num_exams": 20,
+      "slots_used_ilp": 17,
+      "toronto_penalty_sa": 14.611,
+      "clique_lb_omega": 17,
+      "fractional_lb_ceil": 17,
+      "solver_lb": 17,
+      "gap": 0.0,
+      "ilp_time_ms": 15.7
+    }
+  ],
+  "n4_vju_scale": {
+    "dataset": "vju_synthetic_450e_12000s",
+    "num_exams": 450,
+    "num_students": 12000,
+    "slots_used": 28,
+    "repeats": 5,
+    "room_alloc_median_ms": 38.45,
+    "room_alloc_iqr_ms": 25.588,
+    "all_feasible": true,
+    "under_5s": true
+  }
+}

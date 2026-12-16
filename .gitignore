@@ -11,6 +11,7 @@ __pycache__/
 htmlcov/
 mutmut-stats.db
 .mutmut-cache/
+mutants/
 
 # Node / Frontend
 node_modules/
@@ -28,6 +29,7 @@ graphify-out/
 .env.*
 !.env.example
 data/raw/
+data/runs/
 *.pem
 *.key
 

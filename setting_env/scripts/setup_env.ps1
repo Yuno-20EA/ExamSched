@@ -1,4 +1,4 @@
-﻿# ExamSched — One-Command Local Environment Setup (Windows PowerShell)
+# ExamSched — One-Command Local Environment Setup (Windows PowerShell)
 $ErrorActionPreference = 'Stop'
 
 Write-Host "[1/4] Creating Python 3.12 virtual environment..."

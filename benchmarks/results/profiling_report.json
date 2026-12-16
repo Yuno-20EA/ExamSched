@@ -1,0 +1,35 @@
+{
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24,
+    "python": "3.12.16"
+  },
+  "stress_dataset": {
+    "name": "rand_2419e_30032s_seed42",
+    "num_exams": 2419,
+    "num_students": 30032,
+    "num_edges": 174904
+  },
+  "sa_2000_iters_30_runs": {
+    "pure_python": {
+      "median_ms": 12261.284,
+      "iqr_ms": 894.366,
+      "min_ms": 10834.878
+    },
+    "numba_csr": {
+      "median_ms": 538.328,
+      "iqr_ms": 27.34,
+      "min_ms": 371.802
+    },
+    "speedup_factor": 22.78
+  },
+  "vju_12k_450_room_allocation_30_runs": {
+    "median_ms": 50.497,
+    "iqr_ms": 4.072,
+    "min_ms": 46.895,
+    "all_feasible": false,
+    "under_5s_threshold": true
+  },
+  "cprofile_top10": "         31935643 function calls in 10.093 seconds\n\n   Ordered by: cumulative time\n   List reduced from 35 to 10 due to restriction <10>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n        1    0.008    0.008   10.093   10.093 D:\\ExamSched\\core\\metaheuristic\\simulated_annealing.py:44(solve_sa_kempe)\n      500    5.789    0.012    9.240    0.018 D:\\ExamSched\\core\\metaheuristic\\kempe.py:78(compute_delta_penalty)\n 15555466    1.876    0.000    1.876    0.000 D:\\ExamSched\\core\\metaheuristic\\kempe.py:11(toronto_weight_penalty)\n 16080178    1.623    0.000    1.623    0.000 {built-in method builtins.abs}\n      500    0.581    0.001    0.618    0.001 D:\\ExamSched\\core\\metaheuristic\\kempe.py:44(find_kempe_chain)\n        2    0.115    0.058    0.155    0.077 D:\\ExamSched\\core\\metaheuristic\\kempe.py:18(compute_toronto_penalty)\n        1    0.041    0.041    0.064    0.064 D:\\ExamSched\\core\\metaheuristic\\kempe.py:33(count_consecutive_conflicts)\n    54613    0.013    0.000    0.013    0.000 {method 'append' of 'list' objects}\n    62328    0.011    0.000    0.011    0.000 {method 'items' of 'dict' objects}\n    54571    0.009    0.000    0.009    0.000 {method 'add' of 'set' objects}\n\n\n"
+}
