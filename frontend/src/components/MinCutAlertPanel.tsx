@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { MinCutDiagnosticSchema, RoomAllocationResponse } from '../types/api'
 
 interface Props {
@@ -13,31 +14,45 @@ export function MinCutAlertPanel({
   busy,
   hasColoring,
 }: Props) {
+  const [search, setSearch] = useState('')
+  const q = search.trim().toLowerCase()
+
+  const filteredAllocations = roomAllocation
+    ? roomAllocation.allocations.filter(
+        (a) =>
+          !q ||
+          a.exam_id.toLowerCase().includes(q) ||
+          a.room_id.toLowerCase().includes(q) ||
+          `ca ${a.slot_id + 1}`.includes(q),
+      )
+    : []
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-hairline bg-canvas-soft p-5">
-        <div>
-          <h2 className="text-sm font-semibold">
-            Phân phòng thi bằng Edmonds–Karp &amp; Chẩn đoán Lát cắt cực tiểu (F3)
+    <div className="studio-glass space-y-5 rounded-2xl border border-hairline bg-canvas-soft/75 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-ink-primary">
+            Chia phòng thi tự động theo sức chứa
           </h2>
-          <p className="text-xs text-ink-secondary">
-            Tối đa hóa luồng sinh viên từ từng ca vào phòng tương thích; trích xuất đồ thị thặng dư{' '}
-            <span className="font-mono">(S*, T*)</span> nếu thiếu chỗ.
+          <p className="text-sm text-ink-secondary">
+            Hệ thống ghép từng môn vào các phòng còn trống vừa đủ chỗ ngồi (ưu tiên phòng thuận tiện
+            cho thí sinh cần hỗ trợ đặc biệt) và báo ngay nếu có ca nào bị thiếu ghế.
           </p>
         </div>
         <button
           type="button"
           disabled={!hasColoring || busy}
           onClick={onAllocateRooms}
-          className="rounded bg-accent-primary px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+          className="studio-tile h-10 rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
         >
-          Chạy Phân phòng (Edmonds–Karp)
+          Tự động chia phòng thi
         </button>
       </div>
 
       {!roomAllocation && (
-        <div className="rounded-lg border border-hairline bg-canvas-soft p-6 text-xs text-ink-muted">
-          Chưa chạy phân phòng. Hãy xếp lịch thi trước rồi bấm <strong>Chạy Phân phòng</strong>.
+        <div className="rounded-md border border-hairline bg-canvas p-6 text-sm text-ink-muted">
+          Chưa chia phòng thi. Sau khi xếp ca thi xong ở Bước 2, hãy bấm nút{' '}
+          <strong className="text-ink-primary">Tự động chia phòng thi</strong> ở bên trên.
         </div>
       )}
 
@@ -50,37 +65,52 @@ export function MinCutAlertPanel({
       )}
 
       {roomAllocation && roomAllocation.is_feasible && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 text-xs text-emerald-800">
-          <strong>Phân phòng hợp lệ 100%:</strong> Đã xếp đủ chỗ cho toàn bộ{' '}
-          <span className="font-mono font-semibold">
-            {roomAllocation.allocations.reduce((s, a) => s + a.assigned_students, 0)}
+        <div className="rounded-md border border-accent-ok/40 bg-accent-ok/10 p-4 text-sm text-accent-ok">
+          <strong>Đã chia đủ chỗ ngồi 100%:</strong> Toàn bộ{' '}
+          <span className="font-mono font-semibold tabular-nums">
+            {roomAllocation.allocations.reduce((s, a) => s + a.assigned_students, 0).toLocaleString()}
           </span>{' '}
-          lượt sinh viên trong{' '}
-          <span className="font-mono">{roomAllocation.solve_time_ms.toFixed(1)} ms</span> (0 thiếu
-          hụt).
+          lượt sinh viên đều đã có phòng thi phù hợp, không có ca nào bị thiếu ghế.
         </div>
       )}
 
       {roomAllocation && roomAllocation.allocations.length > 0 && (
-        <div className="rounded-lg border border-hairline bg-canvas-soft p-5">
-          <h3 className="text-sm font-semibold">Bảng phân bổ chi tiết Môn → Phòng</h3>
-          <div className="mt-3 max-h-72 overflow-y-auto">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-ink-primary">
+              Danh sách phân bổ phòng thi ({filteredAllocations.length.toLocaleString()} lượt)
+            </h3>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Lọc theo mã môn, phòng hoặc ca..."
+              className="w-60 rounded-md border border-hairline-strong bg-canvas px-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
+            />
+          </div>
+
+          <div className="max-h-72 overflow-y-auto rounded-md border border-hairline bg-canvas">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 border-b border-hairline bg-canvas-soft text-ink-muted">
-                <tr>
-                  <th className="py-2 pr-4">Ca thi</th>
-                  <th className="py-2 pr-4">Mã môn</th>
-                  <th className="py-2 pr-4">Phòng thi</th>
-                  <th className="py-2 text-right">Số SV phân vào</th>
+              <thead className="sticky top-0 border-b border-hairline bg-canvas-elevated text-ink-secondary">
+                <tr className="h-10">
+                  <th className="px-4 font-semibold">Ca thi</th>
+                  <th className="px-4 font-semibold">Mã môn</th>
+                  <th className="px-4 font-semibold">Phòng thi</th>
+                  <th className="px-4 text-right font-semibold">Số sinh viên</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline font-mono tabular-nums">
-                {roomAllocation.allocations.slice(0, 120).map((a, i) => (
-                  <tr key={`${a.slot_id}-${a.exam_id}-${a.room_id}-${i}`} className="h-9">
-                    <td className="pr-4">Ca {a.slot_id + 1}</td>
-                    <td className="pr-4">{a.exam_id}</td>
-                    <td className="pr-4">{a.room_id}</td>
-                    <td className="text-right font-semibold">{a.assigned_students}</td>
+                {filteredAllocations.slice(0, 120).map((a, i) => (
+                  <tr
+                    key={`${a.slot_id}-${a.exam_id}-${a.room_id}-${i}`}
+                    className="h-10 transition-colors hover:bg-canvas-elevated/50"
+                  >
+                    <td className="px-4 text-ink-primary">Ca {a.slot_id + 1}</td>
+                    <td className="px-4 text-ink-primary">{a.exam_id}</td>
+                    <td className="px-4 text-ink-secondary">{a.room_id}</td>
+                    <td className="px-4 text-right font-semibold text-ink-primary">
+                      {a.assigned_students}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -97,78 +127,151 @@ function MinCutCard({ diag }: { diag: MinCutDiagnosticSchema }) {
   const rooms = diag.saturated_room_ids.slice(0, 6)
 
   return (
-    <div className="rounded-lg border border-accent-focal/40 bg-red-50/40 p-5 space-y-4">
+    <div className="rounded-md border border-accent-focal/40 bg-accent-focal/10 p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm font-semibold text-accent-focal">
-          Cảnh báo Lát cắt cực tiểu (Min-Cut) — Ca {diag.slot_id + 1}: Thiếu{' '}
-          <span className="font-mono">{diag.seat_deficit}</span> chỗ ngồi
+          Cảnh báo thiếu chỗ ngồi ở Ca {diag.slot_id + 1}: Thiếu{' '}
+          <span className="font-mono tabular-nums">{diag.seat_deficit}</span> chỗ
         </div>
-        <span className="rounded bg-accent-focal/10 px-2.5 py-1 font-mono text-xs text-accent-focal">
-          Nhu cầu: {diag.total_demand} · |f*|: {diag.max_flow_value}
+        <span className="font-mono text-xs text-ink-secondary tabular-nums">
+          Cần: {diag.total_demand} chỗ · Đáp ứng tối đa: {diag.max_flow_value} chỗ
         </span>
       </div>
 
-      <p className="text-xs text-ink-secondary">
-        <strong>Gợi ý xử lý:</strong> Cần bổ sung tối thiểu{' '}
-        <span className="font-mono font-semibold text-accent-focal">{diag.seat_deficit}</span> chỗ
-        ngồi phòng thi (hoặc chuyển bớt môn sang ca khác) cho nhóm môn đang tranh chấp:{' '}
-        <span className="font-mono">{diag.contending_exam_ids.join(', ')}</span>.
+      <p className="text-xs leading-relaxed text-ink-secondary">
+        <strong className="text-ink-primary">Gợi ý khắc phục:</strong> Cần mở thêm phòng chứa tối
+        thiểu <strong className="font-mono text-accent-focal">{diag.seat_deficit} chỗ</strong> cho
+        ca này, hoặc chuyển bớt một trong các môn đang thi cùng lúc sang ca khác:{' '}
+        <span className="font-mono text-ink-primary">{diag.contending_exam_ids.join(', ')}</span>.
       </p>
 
-      {/* SVG Min-Cut residual bottleneck diagram */}
-      <svg viewBox="0 0 620 150" className="h-36 w-full rounded border border-hairline bg-canvas">
-        <circle cx="48" cy="75" r="18" fill="#171717" />
-        <text x="48" y="79" textAnchor="middle" fontSize="11" fill="#ffffff" className="font-mono">
-          s
-        </text>
-        <circle cx="572" cy="75" r="18" fill="#171717" />
-        <text x="572" y="79" textAnchor="middle" fontSize="11" fill="#ffffff" className="font-mono">
-          t
-        </text>
+      <details className="rounded border border-accent-focal/35 bg-canvas p-3 text-xs text-ink-secondary">
+        <summary className="cursor-pointer font-medium text-ink-primary select-none">
+          Xem chi tiết kỹ thuật (Phân tích lát cắt cực tiểu Min-Cut S*, T* — Edmonds-Karp · R7)
+        </summary>
+        <div className="mt-3 space-y-2 border-t border-hairline pt-3">
+          <div className="font-mono">
+            Phòng đã bão hòa: {diag.saturated_room_ids.join(', ') || 'Không có phòng tương thích'}
+          </div>
+          <svg viewBox="0 0 620 150" className="h-36 w-full rounded border border-hairline bg-canvas-soft">
+            <circle cx="48" cy="75" r="18" fill="rgb(var(--ink-primary))" />
+            <text
+              x="48"
+              y="79"
+              textAnchor="middle"
+              fontSize="11"
+              fill="rgb(var(--canvas))"
+              className="font-mono"
+            >
+              s
+            </text>
+            <circle cx="572" cy="75" r="18" fill="rgb(var(--ink-primary))" />
+            <text
+              x="572"
+              y="79"
+              textAnchor="middle"
+              fontSize="11"
+              fill="rgb(var(--canvas))"
+              className="font-mono"
+            >
+              t
+            </text>
 
-        {exams.map((eid, idx) => {
-          const y = 24 + idx * (102 / Math.max(1, exams.length - 1 || 1))
-          return (
-            <g key={eid}>
-              <line x1="66" y1="75" x2="188" y2={y} stroke="#0070f3" strokeWidth="1.5" />
-              <rect x="188" y={y - 11} width="96" height="22" rx="4" fill="#fff1ed" stroke="#bf4520" />
-              <text x="236" y={y + 4} textAnchor="middle" fontSize="10" className="font-mono fill-accent-focal">
-                {eid}
-              </text>
-            </g>
-          )
-        })}
+            {exams.map((eid, idx) => {
+              const y = 24 + idx * (102 / Math.max(1, exams.length - 1 || 1))
+              return (
+                <g key={eid}>
+                  <line
+                    x1="66"
+                    y1="75"
+                    x2="188"
+                    y2={y}
+                    stroke="rgb(var(--accent-primary))"
+                    strokeWidth="1.5"
+                  />
+                  <rect
+                    x="188"
+                    y={y - 11}
+                    width="96"
+                    height="22"
+                    rx="4"
+                    fill="rgb(var(--canvas))"
+                    stroke="rgb(var(--accent-focal))"
+                  />
+                  <text
+                    x="236"
+                    y={y + 4}
+                    textAnchor="middle"
+                    fontSize="10"
+                    className="font-mono fill-accent-focal"
+                  >
+                    {eid}
+                  </text>
+                </g>
+              )
+            })}
 
-        {rooms.map((rid, idx) => {
-          const y = 24 + idx * (102 / Math.max(1, rooms.length - 1 || 1))
-          const ey = 24 + (idx % Math.max(1, exams.length)) * (102 / Math.max(1, exams.length - 1 || 1))
-          return (
-            <g key={rid}>
-              {exams.length > 0 && (
-                <line x1="284" y1={ey} x2="380" y2={y} stroke="#d4d4d4" strokeDasharray="3 3" />
-              )}
-              <rect x="380" y={y - 11} width="84" height="22" rx="4" fill="#fafafa" stroke="#bf4520" />
-              <text x="422" y={y + 4} textAnchor="middle" fontSize="10" className="font-mono fill-ink-primary">
-                {rid}
-              </text>
-              <line x1="464" y1={y} x2="554" y2="75" stroke="#bf4520" strokeWidth="2.2" />
-            </g>
-          )
-        })}
+            {rooms.map((rid, idx) => {
+              const y = 24 + idx * (102 / Math.max(1, rooms.length - 1 || 1))
+              const ey =
+                24 + (idx % Math.max(1, exams.length)) * (102 / Math.max(1, exams.length - 1 || 1))
+              return (
+                <g key={rid}>
+                  {exams.length > 0 && (
+                    <line
+                      x1="284"
+                      y1={ey}
+                      x2="380"
+                      y2={y}
+                      stroke="rgb(var(--hairline-strong))"
+                      strokeDasharray="3 3"
+                    />
+                  )}
+                  <rect
+                    x="380"
+                    y={y - 11}
+                    width="84"
+                    height="22"
+                    rx="4"
+                    fill="rgb(var(--canvas-elevated))"
+                    stroke="rgb(var(--accent-focal))"
+                  />
+                  <text
+                    x="422"
+                    y={y + 4}
+                    textAnchor="middle"
+                    fontSize="10"
+                    className="font-mono fill-ink-primary"
+                  >
+                    {rid}
+                  </text>
+                  <line
+                    x1="464"
+                    y1={y}
+                    x2="554"
+                    y2="75"
+                    stroke="rgb(var(--accent-focal))"
+                    strokeWidth="2.2"
+                  />
+                </g>
+              )
+            })}
 
-        <line
-          x1="335"
-          y1="8"
-          x2="335"
-          y2="142"
-          stroke="#bf4520"
-          strokeWidth="1.5"
-          strokeDasharray="5 4"
-        />
-        <text x="335" y="14" textAnchor="middle" fontSize="9" className="font-mono fill-accent-focal">
-          Min-Cut (S*, T*)
-        </text>
-      </svg>
+            <line
+              x1="335"
+              y1="8"
+              x2="335"
+              y2="142"
+              stroke="rgb(var(--accent-focal))"
+              strokeWidth="1.5"
+              strokeDasharray="5 4"
+            />
+            <text x="335" y="14" textAnchor="middle" fontSize="9" className="font-mono fill-accent-focal">
+              Min-Cut (S*, T*)
+            </text>
+          </svg>
+        </div>
+      </details>
     </div>
   )
 }

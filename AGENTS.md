@@ -26,3 +26,9 @@ This file combines **Ponytail** concise-coding discipline with the **ExamSched M
 9. **M1–M7 (Math & Lean 4):** Formal notation (M1), correctness (M2), complexity/NP-hardness (M3), $LB/UB/\text{gap}$ (M4), 3-tier conclusion (M5), Lean 4 Kempe-chain proof with 0 `sorry` (M6), $\omega(G) \le \chi_f(G) \le \chi(G)$ (M7).
 10. **F1–F6, T1–T6, N1–N4:** All 6 features (including F6 special needs), 6 algorithm clusters, Toronto ($\le 15\%$), ITC 2007 ($\ge 8/12$), 600s solver comparison.
 11. **Section 1.8 (AI Integrity):** Log every major AI-assisted coding/proof session in `docs/AI_USAGE_LOG.md`.
+
+---
+
+## Part 3: Planned Security & Access Roadmap (Next Update)
+- **Admin Role Protection (`admin`):** Currently open in workspace demo mode; the next security update must gate Admin scheduling/export actions behind **password authentication** and/or a **system + Admin Gmail verification request flow** (while keeping `lecturer` and `student` lookup read-only).
+

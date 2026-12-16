@@ -5,25 +5,36 @@ interface Props {
   graph: ConflictGraphPreview | null
   minWeight: number
   onMinWeightChange: (w: number) => void
+  onLoadQuickDemo?: () => void
+  busy?: boolean
 }
 
 const SLOT_PALETTE = [
-  '#0070f3',
-  '#16a34a',
-  '#d97706',
-  '#7c3aed',
-  '#0891b2',
-  '#db2777',
-  '#4f46e5',
-  '#059669',
+  '#00D996',
+  '#38BDF8',
+  '#F59E0B',
+  '#A78BFA',
+  '#F472B6',
+  '#34D399',
+  '#60A5FA',
+  '#2DD4BF',
 ]
 
-export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props) {
+export function ConflictGraphView({
+  graph,
+  minWeight,
+  onMinWeightChange,
+  onLoadQuickDemo,
+  busy = false,
+}: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const layout = useMemo(() => {
     if (!graph || graph.nodes.length === 0) {
-      return { positions: new Map<string, { x: number; y: number }>(), nodeMap: new Map<string, ConflictGraphNode>() }
+      return {
+        positions: new Map<string, { x: number; y: number }>(),
+        nodeMap: new Map<string, ConflictGraphNode>(),
+      }
     }
     const positions = new Map<string, { x: number; y: number }>()
     const nodeMap = new Map<string, ConflictGraphNode>()
@@ -31,7 +42,6 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
     const cy = 200
     const n = graph.nodes.length
 
-    // Place clique nodes on an inner ring for immediate visual focus, remaining on outer ring.
     const cliqueNodes = graph.nodes.filter((nd) => nd.in_clique)
     const outerNodes = graph.nodes.filter((nd) => !nd.in_clique)
 
@@ -65,31 +75,44 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
 
   if (!graph || graph.nodes.length === 0) {
     return (
-      <div className="rounded-lg border border-hairline bg-canvas-soft p-6 text-xs text-ink-muted">
-        Chưa có dữ liệu đồ thị xung đột. Tải tệp hoặc chọn dữ liệu Demo ở thanh trên để trực quan hóa{' '}
-        <span className="font-mono">G = (M, E)</span>.
+      <div className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-8 text-center space-y-3">
+        <h2 className="text-base font-semibold text-ink-primary">
+          Chưa có bản đồ môn thi trùng lịch
+        </h2>
+        <p className="mx-auto max-w-xl text-sm text-ink-secondary">
+          Khi bạn chọn dữ liệu mẫu hoặc tải lên danh sách đăng ký thi, hệ thống sẽ vẽ sơ đồ các môn
+          có chung sinh viên để bạn dễ dàng theo dõi những môn không thể xếp thi cùng giờ.
+        </p>
+        {onLoadQuickDemo && (
+          <div className="pt-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onLoadQuickDemo}
+              className="studio-tile rounded-lg bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+            >
+              Dùng thử ngay với bộ 24 môn
+            </button>
+          </div>
+        )}
       </div>
     )
   }
 
   return (
-    <div className="rounded-lg border border-hairline bg-canvas-soft p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-semibold">
-            Trực quan hóa Đồ thị Xung đột <span className="font-mono">G = (M, E)</span>
+    <div className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-6 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-ink-primary">
+            Bản đồ các môn học có sinh viên thi trùng nhau
           </h2>
-          <p className="text-xs text-ink-secondary">
-            Hiển thị {graph.nodes.length} đỉnh bậc cao nhất · Clique cực đại ω(G) ={' '}
-            <span className="font-mono font-semibold text-accent-focal">
-              {graph.clique_exam_ids.length}
-            </span>{' '}
-            ({graph.clique_exam_ids.slice(0, 6).join(', ')}
-            {graph.clique_exam_ids.length > 6 ? '…' : ''})
+          <p className="max-w-2xl text-sm text-ink-secondary">
+            Hai môn có đường nối là hai môn có chung sinh viên nên bắt buộc phải tách khác ca thi.
+            Nhấp vào một vòng tròn bất kỳ để xem những môn không thể xếp chung với nó.
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-ink-secondary">
-          <span>Ngưỡng trọng số w_uv ≥</span>
+        <label className="flex items-center gap-3 rounded-md border border-hairline bg-canvas px-3 py-2 text-xs text-ink-secondary">
+          <span className="whitespace-nowrap">Lọc cặp trùng từ</span>
           <input
             type="range"
             min={1}
@@ -98,12 +121,14 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
             onChange={(e) => onMinWeightChange(Number(e.target.value))}
             className="w-28 accent-accent-primary"
           />
-          <span className="w-6 font-mono font-semibold tabular-nums text-ink-primary">{minWeight}</span>
+          <span className="font-mono font-semibold tabular-nums text-ink-primary whitespace-nowrap">
+            {minWeight}+ SV
+          </span>
         </label>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded border border-hairline bg-canvas p-2">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2 rounded-md border border-hairline bg-canvas p-3">
           <svg viewBox="0 0 600 400" className="h-80 w-full select-none">
             {graph.edges.map((e) => {
               const p1 = layout.positions.get(e.source)
@@ -114,10 +139,10 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
               const bothInClique =
                 layout.nodeMap.get(e.source)?.in_clique && layout.nodeMap.get(e.target)?.in_clique
               const stroke = isHighlighted
-                ? '#0070f3'
+                ? 'rgb(var(--accent-primary))'
                 : bothInClique
-                  ? '#bf4520'
-                  : '#d4d4d4'
+                  ? 'rgb(var(--accent-focal))'
+                  : 'rgb(var(--hairline-strong))'
               return (
                 <line
                   key={`${e.source}-${e.target}`}
@@ -126,8 +151,8 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
                   x2={p2.x}
                   y2={p2.y}
                   stroke={stroke}
-                  strokeWidth={isHighlighted ? 2 : bothInClique ? 1.5 : 0.8}
-                  strokeOpacity={selectedId && !isHighlighted ? 0.25 : 0.75}
+                  strokeWidth={isHighlighted ? 2 : bothInClique ? 1.5 : 0.9}
+                  strokeOpacity={selectedId && !isHighlighted ? 0.2 : 0.78}
                 />
               )
             })}
@@ -138,10 +163,10 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
               const isSelected = nd.exam_id === selectedId
               const isNeighbor = neighborsOfSelected.has(nd.exam_id)
               const fill = nd.in_clique
-                ? '#bf4520'
+                ? 'rgb(var(--accent-focal))'
                 : nd.slot !== null
                   ? SLOT_PALETTE[nd.slot % SLOT_PALETTE.length]
-                  : '#171717'
+                  : 'rgb(var(--ink-muted))'
               const radius = isSelected ? 11 : nd.in_clique ? 8 : 6
               return (
                 <g
@@ -154,14 +179,18 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
                     cy={pos.y}
                     r={radius}
                     fill={fill}
-                    stroke={isSelected ? '#0070f3' : isNeighbor ? '#0070f3' : '#ffffff'}
-                    strokeWidth={isSelected ? 3 : isNeighbor ? 2 : 1.2}
-                    opacity={selectedId && !isSelected && !isNeighbor ? 0.35 : 1}
+                    stroke={
+                      isSelected || isNeighbor
+                        ? 'rgb(var(--accent-primary))'
+                        : 'rgb(var(--canvas))'
+                    }
+                    strokeWidth={isSelected ? 3 : isNeighbor ? 2 : 1.5}
+                    opacity={selectedId && !isSelected && !isNeighbor ? 0.32 : 1}
                   />
                   {(nd.in_clique || isSelected || graph.nodes.length <= 28) && (
                     <text
                       x={pos.x}
-                      y={pos.y - radius - 3}
+                      y={pos.y - radius - 4}
                       textAnchor="middle"
                       fontSize="9"
                       className="font-mono fill-ink-primary"
@@ -175,37 +204,85 @@ export function ConflictGraphView({ graph, minWeight, onMinWeightChange }: Props
           </svg>
         </div>
 
-        <div className="rounded border border-hairline bg-canvas p-4 space-y-3 text-xs">
-          <div className="font-semibold text-ink-primary">Chú giải &amp; Chi tiết đỉnh</div>
-          <div className="space-y-1.5 text-ink-secondary">
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent-focal" />
-              <span>Thuộc Clique cực đại ω(G)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent-primary" />
-              <span>Đã tô màu ca thi / Đỉnh lân cận</span>
-            </div>
-          </div>
-          <hr className="border-hairline" />
-          {selectedNode ? (
-            <div className="space-y-1.5 font-mono">
-              <div className="text-sm font-semibold text-ink-primary">{selectedNode.exam_id}</div>
-              <div>Mã HP: {selectedNode.course_code}</div>
-              <div>Số SV S(m): {selectedNode.student_count}</div>
-              <div>Bậc xung đột: {selectedNode.degree}</div>
-              <div>
-                Ca thi: {selectedNode.slot !== null ? `Ca ${selectedNode.slot + 1}` : 'Chưa xếp'}
+        <div className="flex flex-col justify-between rounded-md border border-hairline bg-canvas p-4 text-xs space-y-4">
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold text-ink-primary">Giải thích ký hiệu &amp; Chi tiết</h3>
+            <div className="space-y-2 text-ink-secondary">
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-accent-focal shrink-0" />
+                <span>Nhóm môn bắt buộc phải tách hoàn toàn khác ca</span>
               </div>
-              <div>Trong Clique: {selectedNode.in_clique ? 'Có' : 'Không'}</div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-accent-primary shrink-0" />
+                <span>Môn đã được xếp ca thi (màu theo từng ca)</span>
+              </div>
             </div>
-          ) : (
-            <p className="text-ink-muted">
-              Nhấp vào một đỉnh trên đồ thị để xem các môn xung đột trực tiếp và bậc của đỉnh đó.
-            </p>
-          )}
+            <hr className="border-hairline" />
+            {selectedNode ? (
+              <div className="space-y-2 text-xs">
+                <div className="font-mono text-sm font-semibold text-ink-primary">
+                  {selectedNode.course_code}{' '}
+                  <span className="font-normal text-ink-muted">({selectedNode.exam_id})</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-secondary">Số sinh viên dự thi</span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    {selectedNode.student_count} SV
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-secondary">Số môn trùng sinh viên</span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    {selectedNode.degree} môn
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-secondary">Ca thi hiện tại</span>
+                  <span className="font-mono font-semibold">
+                    {selectedNode.slot !== null ? `Ca ${selectedNode.slot + 1}` : 'Chưa xếp'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-secondary">Thuộc nhóm tách ca bắt buộc</span>
+                  <span className="font-medium">
+                    {selectedNode.in_clique ? 'Có' : 'Không'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="leading-relaxed text-ink-muted">
+                Nhấp chuột vào một vòng tròn bên trái để xem số sinh viên dự thi và các môn học đang
+                trùng lịch với môn đó.
+              </p>
+            )}
+          </div>
+
+          <div className="border-t border-hairline pt-3 text-xs text-ink-secondary">
+            Nhóm tách ca lớn nhất hiện cần ít nhất{' '}
+            <strong className="font-mono text-accent-focal tabular-nums">
+              {graph.clique_exam_ids.length} ca thi
+            </strong>{' '}
+            khác nhau.
+          </div>
         </div>
       </div>
+
+      <details className="rounded-md border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
+        <summary className="cursor-pointer font-medium text-ink-primary select-none">
+          Xem chi tiết kỹ thuật (Đồ thị xung đột G = (M, E) &amp; Clique cực đại ω(G) — R6/R7)
+        </summary>
+        <div className="mt-3 space-y-1.5 border-t border-hairline pt-3 font-mono">
+          <div>
+            Hiển thị top {graph.nodes.length} đỉnh bậc cao nhất · Số cạnh đang vẽ (w_uv ≥{' '}
+            {minWeight}): {graph.edges.length}
+          </div>
+          <div>
+            Cận dưới Clique cực đại ω(G) = {graph.clique_exam_ids.length}:{' '}
+            {graph.clique_exam_ids.slice(0, 10).join(', ')}
+            {graph.clique_exam_ids.length > 10 ? '…' : ''}
+          </div>
+        </div>
+      </details>
     </div>
   )
 }

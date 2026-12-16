@@ -1,11 +1,38 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi" data-theme="night">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ExamSched — Đề tài 20 (VJU-VNU)</title>
+    <title>ExamSched — Hệ thống Lập lịch thi &amp; Phân phòng</title>
+    <meta
+      name="description"
+      content="ExamSched (Đề tài 20) — Hệ thống Lập lịch thi, Phân phòng &amp; Coi thi (Toán rời rạc VJU-VNU)"
+    />
+    <meta property="og:title" content="ExamSched — Hệ thống Lập lịch thi &amp; Phân phòng" />
+    <meta
+      property="og:description"
+      content="ExamSched (Đề tài 20) — Hệ thống Lập lịch thi, Phân phòng &amp; Coi thi (Toán rời rạc VJU-VNU)"
+    />
+    <script>
+      (() => {
+        try {
+          const valid = new Set(['night', 'morning', 'afternoon', 'sunset', 'storm'])
+          const saved = localStorage.getItem('examsched-studio-preset')
+          const preset = valid.has(saved) ? saved : 'night'
+          document.documentElement.dataset.theme = preset
+        } catch {
+          document.documentElement.dataset.theme = 'night'
+        }
+      })()
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,600;0,700;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body class="bg-canvas text-ink-primary antialiased">
+  <body class="bg-canvas text-ink-primary antialiased selection:bg-accent-primary/25 selection:text-ink-primary">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

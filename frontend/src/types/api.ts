@@ -161,14 +161,23 @@ export interface PersonalExamItem {
   duration_minutes: number
   slot_id: number | null
   day: number | null
+  slot_in_day?: number | null
+  time_window?: string | null
+  seat_number?: string | null
+  assigned_room?: string | null
   rooms: Array<{ room_id: string; assigned_students: number }>
 }
 
 export interface PersonalDutyItem {
   slot_id: number
   day: number
+  slot_in_day?: number
+  time_window?: string
   room_id: string
   exam_id: string
+  course_code?: string
+  course_name?: string
+  duration_minutes?: number
 }
 
 export interface PersonalLookupResponse {
