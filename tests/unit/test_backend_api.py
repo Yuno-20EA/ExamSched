@@ -61,7 +61,10 @@ def test_full_end_to_end_demo_pipeline_and_exports(isolated_client: TestClient) 
     # 6. Lookup personal timetable (F5)
     r_lookup = isolated_client.get(f"/api/v1/runs/{run_id}/lookup?code=S000000")
     assert r_lookup.status_code == 200
-    assert len(r_lookup.json()["student_exams"]) > 0
+    first_exam = r_lookup.json()["student_exams"][0]
+    assert first_exam["seat_number"].startswith("SBD-")
+    assert first_exam["time_window"] is not None
+    assert first_exam["assigned_room"] is not None
 
     # 7. Export Excel (.xlsx) & PDF (.pdf)
     r_xlsx = isolated_client.get(f"/api/v1/runs/{run_id}/export?format=xlsx")
