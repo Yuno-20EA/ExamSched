@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getExportUrl, lookupPersonal } from '../api/client'
+import { downloadProtectedExport, getExportUrl, lookupPersonal } from '../api/client'
 import type { PersonalLookupResponse } from '../types/api'
 
 interface Props {
@@ -133,7 +133,7 @@ export function LookupPortal({ runId, datasetName, isMock }: Props) {
                             {ex.course_code} ({ex.exam_id})
                           </td>
                           <td className="px-4 font-semibold text-accent-primary">
-                            {ex.seat_number ?? 'SBD-001'}
+                            {ex.seat_number ?? '—'}
                           </td>
                           <td className="px-4 text-ink-primary">
                             {ex.slot_id !== null
@@ -212,22 +212,32 @@ export function LookupPortal({ runId, datasetName, isMock }: Props) {
         <div className="flex flex-wrap gap-3 pt-1">
           {runId && !isMock ? (
             <>
-              <a
-                href={getExportUrl(runId, 'xlsx')}
-                className="rounded-md border border-hairline-strong bg-canvas px-4 py-2 text-xs font-medium text-ink-primary transition-colors hover:border-accent-primary hover:text-accent-primary whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => {
+                  void downloadProtectedExport(runId, 'xlsx').catch((err) =>
+                    setError(err instanceof Error ? err.message : 'Không tải được tệp Excel.'),
+                  )
+                }}
+                className="studio-tile rounded-md border border-hairline-strong bg-canvas px-4 py-2 text-xs font-medium text-ink-primary transition-colors hover:border-accent-primary hover:text-accent-primary whitespace-nowrap"
               >
                 Tải bảng tổng hợp Excel (.xlsx)
-              </a>
-              <a
-                href={getExportUrl(runId, 'pdf')}
-                className="rounded-md border border-hairline-strong bg-canvas px-4 py-2 text-xs font-medium text-ink-primary transition-colors hover:border-accent-primary hover:text-accent-primary whitespace-nowrap"
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void downloadProtectedExport(runId, 'pdf').catch((err) =>
+                    setError(err instanceof Error ? err.message : 'Không tải được tệp PDF.'),
+                  )
+                }}
+                className="studio-tile rounded-md border border-hairline-strong bg-canvas px-4 py-2 text-xs font-medium text-ink-primary transition-colors hover:border-accent-primary hover:text-accent-primary whitespace-nowrap"
               >
                 Tải báo cáo lịch thi (.pdf)
-              </a>
+              </button>
               {code.trim() && (
                 <a
                   href={getExportUrl(runId, 'pdf', code.trim())}
-                  className="rounded-md bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary transition-opacity hover:opacity-90 whitespace-nowrap"
+                  className="studio-tile rounded-md bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary transition-opacity hover:opacity-90 whitespace-nowrap"
                 >
                   Tải thẻ dự thi cá nhân ({code.trim()}.pdf)
                 </a>

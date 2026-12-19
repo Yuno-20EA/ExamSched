@@ -10,14 +10,14 @@ interface Props {
 }
 
 const SLOT_PALETTE = [
-  '#00D996',
-  '#38BDF8',
-  '#F59E0B',
-  '#A78BFA',
-  '#F472B6',
-  '#34D399',
-  '#60A5FA',
-  '#2DD4BF',
+  'var(--slot-0)',
+  'var(--slot-1)',
+  'var(--slot-2)',
+  'var(--slot-3)',
+  'var(--slot-4)',
+  'var(--slot-5)',
+  'var(--slot-6)',
+  'var(--slot-7)',
 ]
 
 export function ConflictGraphView({
@@ -28,18 +28,19 @@ export function ConflictGraphView({
   busy = false,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [zoom, setZoom] = useState(1)
 
   const layout = useMemo(() => {
     if (!graph || graph.nodes.length === 0) {
       return {
-        positions: new Map<string, { x: number; y: number }>(),
+        positions: new Map<string, { x: number; y: number; angle: number; outer: boolean }>(),
         nodeMap: new Map<string, ConflictGraphNode>(),
       }
     }
-    const positions = new Map<string, { x: number; y: number }>()
+    const positions = new Map<string, { x: number; y: number; angle: number; outer: boolean }>()
     const nodeMap = new Map<string, ConflictGraphNode>()
-    const cx = 300
-    const cy = 200
+    const cx = 360
+    const cy = 240
     const n = graph.nodes.length
 
     const cliqueNodes = graph.nodes.filter((nd) => nd.in_clique)
@@ -47,15 +48,27 @@ export function ConflictGraphView({
 
     cliqueNodes.forEach((nd, idx) => {
       const angle = (2 * Math.PI * idx) / Math.max(1, cliqueNodes.length) - Math.PI / 2
-      const r = cliqueNodes.length <= 1 ? 0 : 72
-      positions.set(nd.exam_id, { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) })
+      const r = cliqueNodes.length <= 1 ? 0 : n > 28 ? 88 : 74
+      positions.set(nd.exam_id, {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle),
+        angle,
+        outer: false,
+      })
       nodeMap.set(nd.exam_id, nd)
     })
 
     outerNodes.forEach((nd, idx) => {
       const angle = (2 * Math.PI * idx) / Math.max(1, outerNodes.length) - Math.PI / 2
-      const r = n > 28 ? 168 : 148
-      positions.set(nd.exam_id, { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) })
+      // Slight radial staggering prevents 12h/6h label collisions on dense rings
+      const stagger = outerNodes.length > 14 ? (idx % 2 === 0 ? 16 : -14) : 0
+      const r = (n > 28 ? 186 : 164) + stagger
+      positions.set(nd.exam_id, {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle),
+        angle,
+        outer: true,
+      })
       nodeMap.set(nd.exam_id, nd)
     })
 
@@ -99,6 +112,11 @@ export function ConflictGraphView({
     )
   }
 
+  const vw = 720 / zoom
+  const vh = 480 / zoom
+  const vx = (720 - vw) / 2
+  const vy = (480 - vh) / 2
+
   return (
     <div className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -108,28 +126,62 @@ export function ConflictGraphView({
           </h2>
           <p className="max-w-2xl text-sm text-ink-secondary">
             Hai môn có đường nối là hai môn có chung sinh viên nên bắt buộc phải tách khác ca thi.
-            Nhấp vào một vòng tròn bất kỳ để xem những môn không thể xếp chung với nó.
+            Nhấp vào một vòng tròn để xem chi tiết hoặc phóng to/thu nhỏ để quan sát rõ mã môn.
           </p>
         </div>
-        <label className="flex items-center gap-3 rounded-md border border-hairline bg-canvas px-3 py-2 text-xs text-ink-secondary">
-          <span className="whitespace-nowrap">Lọc cặp trùng từ</span>
-          <input
-            type="range"
-            min={1}
-            max={15}
-            value={minWeight}
-            onChange={(e) => onMinWeightChange(Number(e.target.value))}
-            className="w-28 accent-accent-primary"
-          />
-          <span className="font-mono font-semibold tabular-nums text-ink-primary whitespace-nowrap">
-            {minWeight}+ SV
-          </span>
-        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas px-1.5 py-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
+              aria-label="Thu nhỏ bản đồ"
+              className="rounded px-2 py-0.5 text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary"
+            >
+              −
+            </button>
+            <span className="min-w-[44px] text-center font-mono text-[11px] tabular-nums text-ink-primary">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+              aria-label="Phóng to bản đồ"
+              className="rounded px-2 py-0.5 text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary"
+            >
+              +
+            </button>
+            {zoom !== 1 && (
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                className="ml-1 rounded px-2 py-0.5 text-[11px] text-accent-primary hover:underline"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
+
+          <label className="flex items-center gap-3 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-secondary">
+            <span className="whitespace-nowrap">Lọc cặp trùng từ</span>
+            <input
+              type="range"
+              min={1}
+              max={15}
+              value={minWeight}
+              onChange={(e) => onMinWeightChange(Number(e.target.value))}
+              className="w-24 accent-accent-primary"
+            />
+            <span className="font-mono font-semibold tabular-nums text-ink-primary whitespace-nowrap">
+              {minWeight}+ SV
+            </span>
+          </label>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-md border border-hairline bg-canvas p-3">
-          <svg viewBox="0 0 600 400" className="h-80 w-full select-none">
+        <div className="lg:col-span-2 rounded-xl border border-hairline bg-canvas p-3">
+          <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} className="h-[360px] w-full select-none">
             {graph.edges.map((e) => {
               const p1 = layout.positions.get(e.source)
               const p2 = layout.positions.get(e.target)
@@ -151,8 +203,8 @@ export function ConflictGraphView({
                   x2={p2.x}
                   y2={p2.y}
                   stroke={stroke}
-                  strokeWidth={isHighlighted ? 2 : bothInClique ? 1.5 : 0.9}
-                  strokeOpacity={selectedId && !isHighlighted ? 0.2 : 0.78}
+                  strokeWidth={isHighlighted ? 2.1 : bothInClique ? 1.35 : 0.85}
+                  strokeOpacity={selectedId && !isHighlighted ? 0.14 : bothInClique ? 0.65 : 0.45}
                 />
               )
             })}
@@ -167,7 +219,20 @@ export function ConflictGraphView({
                 : nd.slot !== null
                   ? SLOT_PALETTE[nd.slot % SLOT_PALETTE.length]
                   : 'rgb(var(--ink-muted))'
-              const radius = isSelected ? 11 : nd.in_clique ? 8 : 6
+              const radius = isSelected ? 11 : nd.in_clique ? 8 : 6.5
+
+              // Place labels radially outward with left/middle/right anchor to prevent collisions
+              const cosA = Math.cos(pos.angle)
+              const sinA = Math.sin(pos.angle)
+              const labelDist = radius + (pos.outer ? 12 : 9)
+              const lx = pos.x + labelDist * cosA
+              const ly = pos.y + labelDist * sinA + 3
+              const anchor: 'start' | 'middle' | 'end' =
+                Math.abs(cosA) < 0.25 ? 'middle' : cosA > 0 ? 'start' : 'end'
+
+              const showLabel =
+                isSelected || isNeighbor || nd.in_clique || zoom >= 1.2 || graph.nodes.length <= 28
+
               return (
                 <g
                   key={nd.exam_id}
@@ -185,15 +250,18 @@ export function ConflictGraphView({
                         : 'rgb(var(--canvas))'
                     }
                     strokeWidth={isSelected ? 3 : isNeighbor ? 2 : 1.5}
-                    opacity={selectedId && !isSelected && !isNeighbor ? 0.32 : 1}
+                    opacity={selectedId && !isSelected && !isNeighbor ? 0.3 : 1}
                   />
-                  {(nd.in_clique || isSelected || graph.nodes.length <= 28) && (
+                  {showLabel && (
                     <text
-                      x={pos.x}
-                      y={pos.y - radius - 4}
-                      textAnchor="middle"
-                      fontSize="9"
-                      className="font-mono fill-ink-primary"
+                      x={lx}
+                      y={ly}
+                      textAnchor={anchor}
+                      fontSize={isSelected ? '11' : '9.5'}
+                      paintOrder="stroke"
+                      stroke="rgb(var(--canvas))"
+                      strokeWidth="3"
+                      className="font-mono font-semibold fill-ink-primary"
                     >
                       {nd.course_code}
                     </text>
@@ -204,9 +272,11 @@ export function ConflictGraphView({
           </svg>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-hairline bg-canvas p-4 text-xs space-y-4">
+        <div className="flex flex-col justify-between rounded-xl border border-hairline bg-canvas p-4 text-xs space-y-4">
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-ink-primary">Giải thích ký hiệu &amp; Chi tiết</h3>
+            <h3 className="text-sm font-semibold text-ink-primary">
+              Giải thích ký hiệu &amp; Chi tiết
+            </h3>
             <div className="space-y-2 text-ink-secondary">
               <div className="flex items-center gap-2">
                 <span className="inline-block h-2.5 w-2.5 rounded-sm bg-accent-focal shrink-0" />
@@ -214,7 +284,7 @@ export function ConflictGraphView({
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-2.5 w-2.5 rounded-sm bg-accent-primary shrink-0" />
-                <span>Môn đã được xếp ca thi (màu theo từng ca)</span>
+                <span>Môn đã được xếp ca thi (màu đậm/sáng tự đổi theo nền)</span>
               </div>
             </div>
             <hr className="border-hairline" />
@@ -267,7 +337,7 @@ export function ConflictGraphView({
         </div>
       </div>
 
-      <details className="rounded-md border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
+      <details className="rounded-xl border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
         <summary className="cursor-pointer font-medium text-ink-primary select-none">
           Xem chi tiết kỹ thuật (Đồ thị xung đột G = (M, E) &amp; Clique cực đại ω(G) — R6/R7)
         </summary>

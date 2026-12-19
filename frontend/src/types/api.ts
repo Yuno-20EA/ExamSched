@@ -55,6 +55,9 @@ export interface ColoringResponse {
   solve_time_ms: number
   gap: number
   convergence_history: Array<[number, number]>
+  max_slots_requested?: number
+  exceeded_max_slots?: boolean
+  warning_message?: string | null
 }
 
 export interface RoomAssignmentSchema {
@@ -186,3 +189,89 @@ export interface PersonalLookupResponse {
   student_exams: PersonalExamItem[]
   invigilator_duties: PersonalDutyItem[]
 }
+
+export type SeatOverrideKind = 'priority' | 'blocked'
+
+export interface RoomLayoutConfig {
+  room_id: string
+  room_name: string
+  building: string
+  capacity: number
+  is_accessible: boolean
+  rows: number
+  cols: number
+  seats_per_desk: number
+  aisle_after_cols: number[]
+  seat_overrides: Record<string, SeatOverrideKind>
+}
+
+export interface SeatOccupant {
+  seat_index: number
+  seat_code: string
+  student_id: string | null
+  seat_number: string | null
+  exam_id: string | null
+  course_code: string | null
+  slot_id: number | null
+  status: 'assigned' | 'empty' | 'priority' | 'blocked'
+}
+
+export interface RoomLayoutView {
+  config: RoomLayoutConfig
+  available_slots: number[]
+  active_slot: number | null
+  occupants: SeatOccupant[]
+}
+
+export interface RoomsLayoutResponse {
+  run_id: string
+  rooms: RoomLayoutView[]
+}
+
+export interface FlowDiagramResponse {
+  run_id: string
+  slots_per_day: number
+  student_flows: Array<{
+    source_exam_id: string
+    source_code: string
+    target_exam_id: string
+    target_code: string
+    shared_students: number
+    source_slot: number | null
+    target_slot: number | null
+    resolved: boolean
+  }>
+  invigilator_flows: Array<{
+    invigilator_id: string
+    name: string
+    shift_count: number
+    day_pairs: Array<{
+      slot_id: number
+      day: number
+      slot_in_day: number
+      room_id: string
+      exam_id: string
+      course_code: string
+    }>
+    has_conflict: boolean
+    conflict_note: string
+  }>
+  room_bottlenecks: Array<{
+    slot_id: number
+    day: number
+    slot_in_day: number
+    total_demand: number
+    max_flow_value: number
+    seat_deficit: number
+    contending_exams: string[]
+    saturated_rooms: string[]
+    status: 'ok' | 'tight' | 'deficit'
+  }>
+}
+
+export interface AdminAuthStatus {
+  configured_email_masked: string
+  smtp_configured: boolean
+  gmail_oauth_ready: boolean
+}
+

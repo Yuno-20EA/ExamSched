@@ -22,6 +22,14 @@
     --glass-highlight: 0.14;
     --glass-shadow: 0.34;
     --studio-brightness: 0.22;
+    --slot-0: #34d399;
+    --slot-1: #38bdf8;
+    --slot-2: #fbbf24;
+    --slot-3: #c084fc;
+    --slot-4: #f472b6;
+    --slot-5: #2dd4bf;
+    --slot-6: #60a5fa;
+    --slot-7: #fb923c;
     color-scheme: dark;
   }
 
@@ -43,6 +51,14 @@
     --glass-highlight: 0.65;
     --glass-shadow: 0.08;
     --studio-brightness: 0.78;
+    --slot-0: #047857;
+    --slot-1: #0369a1;
+    --slot-2: #b45309;
+    --slot-3: #6d28d9;
+    --slot-4: #be185d;
+    --slot-5: #0f766e;
+    --slot-6: #1d4ed8;
+    --slot-7: #c2410c;
     color-scheme: light;
   }
 
@@ -64,6 +80,14 @@
     --glass-highlight: 0.75;
     --glass-shadow: 0.07;
     --studio-brightness: 1;
+    --slot-0: #047857;
+    --slot-1: #0369a1;
+    --slot-2: #b45309;
+    --slot-3: #6d28d9;
+    --slot-4: #be185d;
+    --slot-5: #0f766e;
+    --slot-6: #1d4ed8;
+    --slot-7: #c2410c;
     color-scheme: light;
   }
 
@@ -85,6 +109,14 @@
     --glass-highlight: 0.13;
     --glass-shadow: 0.36;
     --studio-brightness: 0.64;
+    --slot-0: #34d399;
+    --slot-1: #38bdf8;
+    --slot-2: #fbbf24;
+    --slot-3: #c084fc;
+    --slot-4: #f472b6;
+    --slot-5: #2dd4bf;
+    --slot-6: #60a5fa;
+    --slot-7: #fb923c;
     color-scheme: dark;
   }
 
@@ -106,6 +138,14 @@
     --glass-highlight: 0.14;
     --glass-shadow: 0.35;
     --studio-brightness: 0.36;
+    --slot-0: #34d399;
+    --slot-1: #38bdf8;
+    --slot-2: #fbbf24;
+    --slot-3: #c084fc;
+    --slot-4: #f472b6;
+    --slot-5: #2dd4bf;
+    --slot-6: #60a5fa;
+    --slot-7: #fb923c;
     color-scheme: dark;
   }
 

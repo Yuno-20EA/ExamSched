@@ -89,6 +89,15 @@ export function ScheduleMatrix({
 
   return (
     <div className="space-y-6">
+      {coloring.exceeded_max_slots && coloring.warning_message && (
+        <div
+          role="alert"
+          className="studio-glass rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-3 text-sm text-accent-focal"
+        >
+          <strong>Cảnh báo giới hạn số ca:</strong> {coloring.warning_message}
+        </div>
+      )}
+
       {/* Plain-language KPI Summary */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-4">

@@ -29,6 +29,9 @@ This file combines **Ponytail** concise-coding discipline with the **ExamSched M
 
 ---
 
-## Part 3: Planned Security & Access Roadmap (Next Update)
-- **Admin Role Protection (`admin`):** Currently open in workspace demo mode; the next security update must gate Admin scheduling/export actions behind **password authentication** and/or a **system + Admin Gmail verification request flow** (while keeping `lecturer` and `student` lookup read-only).
+## Part 3: Security & Architecture Status
+- **Admin Role Protection (`admin`):** Implemented on `server.ts` + `server/adminAuth.ts` + `AdminOtpModal.tsx`. Admin UI is hidden from public view (unlocked via 5× logo click or typing `examadmin` outside inputs) and requires a real 6-digit OTP sent to `ADMIN_EMAIL` (Gmail OAuth `gmail.send` or server-side SMTP fallback). Mutating routes and master exports enforce in-memory `Authorization: Bearer` tokens.
+- **Parallel Backend Note:** `server.ts` serves the live AI Studio preview runtime; keep API contracts aligned with `backend/` (Python FastAPI) for final academic submission (R1/R2).
+- **Local-Only Pending Benchmarks:** On a machine with network + Python/Docker, run `EXAMSCHED_DOWNLOAD=1 bash benchmarks/run_all_experiments.sh`, `python -m benchmarks.profile_and_compare` (sync `profiling_report.json`), `mutmut` on `edmonds_karp.py`, and `docker compose up --build`.
+
 

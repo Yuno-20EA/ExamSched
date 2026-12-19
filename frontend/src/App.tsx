@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   allocateRooms,
   assignInvigilators,
   createDemoRun,
   getConflictGraph,
+  getPublicActiveRun,
+  logoutAdminSession,
   rescheduleMpp,
   scheduleRun,
   uploadDatasetFiles,
 } from './api/client'
+import { AdminOtpModal } from './components/AdminOtpModal'
+import { Classroom3DView } from './components/Classroom3DView'
 import { ConflictGraphView } from './components/ConflictGraphView'
+import { FlowDiagramBoard } from './components/FlowDiagramBoard'
 import { GuideDrawer } from './components/GuideDrawer'
 import { InvigilatorTable } from './components/InvigilatorTable'
 import { MinCutAlertPanel } from './components/MinCutAlertPanel'
-import { RolePortal, type UserRoleMode } from './components/RolePortal'
+import { RolePortal } from './components/RolePortal'
 import { ScheduleMatrix } from './components/ScheduleMatrix'
 import { StudioAtmosphere, type StudioPreset } from './components/StudioAtmosphere'
 import { StudioLightingPanel } from './components/StudioLightingPanel'
@@ -25,52 +30,24 @@ import type {
   RunStatusResponse,
 } from './types/api'
 
-type TabKey = 'dashboard' | 'schedule' | 'rooms' | 'lookup'
+type AdminTabKey = 'dashboard' | 'schedule' | 'rooms' | 'lookup'
+type PublicTabKey = 'lookup' | 'classroom3d' | 'diagrams'
+type PublicRoleMode = 'student' | 'lecturer'
 
-const TABS: Array<{ key: TabKey; label: string }> = [
+const ADMIN_TABS: Array<{ key: AdminTabKey; label: string }> = [
   { key: 'dashboard', label: '1. Dữ liệu' },
   { key: 'schedule', label: '2. Lịch thi' },
-  { key: 'rooms', label: '3. Phòng & Coi thi' },
+  { key: 'rooms', label: '3. Phòng 3D & Coi thi' },
   { key: 'lookup', label: '4. Tra cứu & Xuất' },
 ]
 
-const ROLE_OPTIONS: Array<{ id: UserRoleMode; label: string; hint: string }> = [
-  { id: 'admin', label: 'Quản trị viên', hint: 'Lập lịch, chia phòng & điều phối toàn bộ' },
-  { id: 'lecturer', label: 'Giáo viên coi thi', hint: 'Xem ca gác & giờ trực theo ngày thi' },
-  { id: 'student', label: 'Học sinh / Sinh viên', hint: 'Xem môn thi, giờ thi, SBD & phòng thi' },
+const PUBLIC_TABS: Array<{ key: PublicTabKey; label: string }> = [
+  { key: 'lookup', label: 'Tra cứu lịch' },
+  { key: 'classroom3d', label: 'Phòng thi 3D' },
+  { key: 'diagrams', label: 'Luồng trùng lịch' },
 ]
 
-const OVERVIEW_STEPS: Array<{
-  num: string
-  tab: TabKey
-  title: string
-  summary: string
-}> = [
-  {
-    num: '01',
-    tab: 'dashboard',
-    title: 'Nạp dữ liệu & Xem trùng lịch',
-    summary: 'Đọc tệp Excel/CSV, tự động che tên cá nhân và hiện bản đồ các môn chung sinh viên.',
-  },
-  {
-    num: '02',
-    tab: 'schedule',
-    title: 'Xếp lịch thi & Xử lý sự cố',
-    summary: 'Tự xếp ca tránh đụng giờ, khóa ca cố định, kéo-thả hoặc dời ca khẩn cấp.',
-  },
-  {
-    num: '03',
-    tab: 'rooms',
-    title: 'Chia phòng & Phân giám thị',
-    summary: 'Ghép phòng vừa sức chứa, cảnh báo thiếu ghế và chia đều số ca coi thi.',
-  },
-  {
-    num: '04',
-    tab: 'lookup',
-    title: 'Tra cứu & Xuất Excel / PDF',
-    summary: 'Tìm lịch theo mã sinh viên hoặc giảng viên và tải bảng tổng hợp để in.',
-  },
-]
+const SECRET_UNLOCK_PHRASE = 'examadmin'
 
 const PRESET_DEFAULT_BRIGHTNESS: Record<StudioPreset, number> = {
   morning: 78,
@@ -125,24 +102,39 @@ export function App() {
   const [brightness, setBrightness] = useState<number>(() =>
     getInitialBrightness(getInitialPreset()),
   )
-  const [userRole, setUserRole] = useState<UserRoleMode>('admin')
-  const [activeTab, setActiveTab] = useState<TabKey>('dashboard')
+
+  // Public view vs hidden OTP-authenticated Admin mode
+  const [publicRole, setPublicRole] = useState<PublicRoleMode>('student')
+  const [publicTab, setPublicTab] = useState<PublicTabKey>('lookup')
+  const [adminAuthenticated, setAdminAuthenticated] = useState(false)
+  const [adminMaskedEmail, setAdminMaskedEmail] = useState<string | null>(null)
+  const [adminModalOpen, setAdminModalOpen] = useState(false)
+  const [activeAdminTab, setActiveAdminTab] = useState<AdminTabKey>('dashboard')
+
+  // Focused 3D classroom jump target from Student/Lecturer lookup
+  const [focusRoomId, setFocusRoomId] = useState<string | null>(null)
+  const [focusStudentCode, setFocusStudentCode] = useState<string | null>(null)
+
   const [guideOpen, setGuideOpen] = useState(false)
   const [run, setRun] = useState<RunStatusResponse>(MOCK_RUN)
   const [isMock, setIsMock] = useState(true)
   const [graphPreview, setGraphPreview] = useState<ConflictGraphPreview | null>(null)
   const [minWeight, setMinWeight] = useState(1)
   const [algorithm, setAlgorithm] = useState<ColoringAlgorithm>('sa_kempe')
-  const [maxSlots, setMaxSlots] = useState(28)
+  const [maxSlots, setMaxSlots] = useState(20)
   const [preassignedSlots, setPreassignedSlots] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
 
-  // File upload form state (F1, R5, R6)
+  // File upload form state (Admin only)
   const [uploadFormat, setUploadFormat] = useState<'toronto' | 'itc2007' | 'csv' | 'xlsx'>('xlsx')
   const [anonymizeUpload, setAnonymizeUpload] = useState(true)
   const [primaryFile, setPrimaryFile] = useState<File | null>(null)
   const [secondaryFile, setSecondaryFile] = useState<File | null>(null)
+
+  // Hidden Admin unlock refs (5x logo click OR typing secret phrase outside inputs)
+  const logoClicksRef = useRef<number[]>([])
+  const keyBufferRef = useRef('')
 
   useEffect(() => {
     document.documentElement.dataset.theme = preset
@@ -162,10 +154,55 @@ export function App() {
     }
   }, [brightness])
 
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // Load startup read-only public run immediately so students & teachers can look up right away
+  useEffect(() => {
+    let active = true
+    void getPublicActiveRun()
+      .then((data) => {
+        if (!active) return
+        setRun(data)
+        setIsMock(false)
+        if (data.coloring?.num_slots_used) {
+          setMaxSlots(Math.max(12, data.coloring.num_slots_used))
+        }
+      })
+      .catch(() => {
+        // Keep fallback mock display if server is still warming up
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Hidden keyboard sequence unlock: type "examadmin" outside inputs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const next = (keyBufferRef.current + e.key.toLowerCase()).slice(-SECRET_UNLOCK_PHRASE.length)
+        keyBufferRef.current = next
+        if (next === SECRET_UNLOCK_PHRASE) {
+          keyBufferRef.current = ''
+          setAdminModalOpen(true)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const handleLogoClick = () => {
+    const now = Date.now()
+    const recent = logoClicksRef.current.filter((t) => now - t < 2500)
+    recent.push(now)
+    logoClicksRef.current = recent
+    if (recent.length >= 5) {
+      logoClicksRef.current = []
+      setAdminModalOpen(true)
     }
   }
 
@@ -174,29 +211,77 @@ export function App() {
       const preview = await getConflictGraph(runId, weight, 48)
       setGraphPreview(preview)
     } catch {
-      // Keep existing preview if graph fetch fails transiently.
+      // Keep existing preview if graph fetch fails transiently
     }
   }, [])
 
   useEffect(() => {
-    if (!isMock) {
+    if (!isMock && adminAuthenticated) {
       void refreshGraph(run.run_id, minWeight)
+    } else if (!adminAuthenticated) {
+      setGraphPreview(null)
     }
-  }, [isMock, run.run_id, minWeight, refreshGraph])
+  }, [isMock, adminAuthenticated, run.run_id, minWeight, refreshGraph])
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   const handleSelectPreset = (nextPreset: StudioPreset, defaultBrightness: number) => {
     setPreset(nextPreset)
     setBrightness(defaultBrightness)
   }
 
+  const handleOpen3DRoom = (roomId: string, studentCode?: string | null) => {
+    setFocusRoomId(roomId)
+    setFocusStudentCode(studentCode ?? null)
+    if (adminAuthenticated) {
+      setActiveAdminTab('rooms')
+    } else {
+      setPublicTab('classroom3d')
+    }
+    scrollToSection('workspace')
+  }
+
+  const handleLoadPublicRun = async () => {
+    setBusy(true)
+    setErrorBanner(null)
+    try {
+      const data = await getPublicActiveRun()
+      setRun(data)
+      setIsMock(false)
+      if (adminAuthenticated) {
+        await refreshGraph(data.run_id, minWeight)
+      }
+    } catch (err) {
+      setErrorBanner(formatFriendlyError(err, 'Không tải được dữ liệu lịch thi công khai.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleAdminLogout = async () => {
+    await logoutAdminSession()
+    setAdminAuthenticated(false)
+    setAdminMaskedEmail(null)
+    setGraphPreview(null)
+    setPublicTab('lookup')
+    setErrorBanner(null)
+  }
+
+  // Admin-only handlers (server enforces Bearer OTP session token)
   const handleLoadDemo = async (presetName: 'small' | 'vju', shouldScroll = false) => {
+    if (!adminAuthenticated) return
     setBusy(true)
     setErrorBanner(null)
     try {
       const created = await createDemoRun(presetName, 42)
       setIsMock(false)
       setPreassignedSlots({})
-      const targetMaxSlots = presetName === 'vju' ? 28 : 12
+      const targetMaxSlots = presetName === 'vju' ? 28 : 18
       setMaxSlots(targetMaxSlots)
       const scheduled = await scheduleRun(created.run_id, {
         algorithm,
@@ -213,9 +298,7 @@ export function App() {
         invigilators: invRes,
       })
       await refreshGraph(created.run_id, minWeight)
-      if (shouldScroll) {
-        scrollToSection('workspace')
-      }
+      if (shouldScroll) scrollToSection('workspace')
     } catch (err) {
       setErrorBanner(formatFriendlyError(err, 'Không tải được dữ liệu dùng thử. Vui lòng thử lại.'))
     } finally {
@@ -224,6 +307,7 @@ export function App() {
   }
 
   const handleUpload = async () => {
+    if (!adminAuthenticated) return
     if (!primaryFile) {
       setErrorBanner('Bạn chưa chọn tệp danh sách thi. Hãy chọn tệp từ máy tính rồi bấm "Tải tệp lên".')
       return
@@ -257,7 +341,7 @@ export function App() {
   }
 
   const handleRunSchedule = async (overrideLocks?: Record<string, number>) => {
-    if (isMock) return
+    if (!adminAuthenticated || isMock) return
     const locksToUse = overrideLocks ?? preassignedSlots
     setBusy(true)
     setErrorBanner(null)
@@ -286,11 +370,8 @@ export function App() {
   const handleToggleLock = (examId: string, slotId: number) => {
     setPreassignedSlots((prev) => {
       const next = { ...prev }
-      if (next[examId] !== undefined) {
-        delete next[examId]
-      } else {
-        next[examId] = slotId
-      }
+      if (next[examId] !== undefined) delete next[examId]
+      else next[examId] = slotId
       return next
     })
   }
@@ -298,7 +379,7 @@ export function App() {
   const handleMoveExam = (examId: string, targetSlotId: number) => {
     const nextLocks = { ...preassignedSlots, [examId]: targetSlotId }
     setPreassignedSlots(nextLocks)
-    if (!isMock) {
+    if (adminAuthenticated && !isMock) {
       void handleRunSchedule(nextLocks)
     }
   }
@@ -307,7 +388,7 @@ export function App() {
     blockedSlots: number[],
     disruptedExams: string[],
   ): Promise<PerturbationResponse | null> => {
-    if (isMock) return null
+    if (!adminAuthenticated || isMock) return null
     setBusy(true)
     setErrorBanner(null)
     try {
@@ -331,7 +412,7 @@ export function App() {
   }
 
   const handleAllocateRooms = async () => {
-    if (isMock) return
+    if (!adminAuthenticated || isMock) return
     setBusy(true)
     setErrorBanner(null)
     try {
@@ -347,7 +428,7 @@ export function App() {
   }
 
   const handleAssignInvigilators = async () => {
-    if (isMock) return
+    if (!adminAuthenticated || isMock) return
     setBusy(true)
     setErrorBanner(null)
     try {
@@ -362,48 +443,66 @@ export function App() {
     }
   }
 
-  const jumpToStep = (tab: TabKey) => {
-    setUserRole('admin')
-    setActiveTab(tab)
-    scrollToSection('workspace')
-  }
-
   return (
     <div className="relative min-h-screen bg-canvas text-ink-primary transition-colors duration-300">
-      {/* Studio Glass Atmospheric Window Light & Motes */}
       <StudioAtmosphere preset={preset} brightness={brightness} />
 
-      {/* Strict 3-Zone Single-Row Top Bar */}
+      {/* Strict 3-Zone Top Bar — Logo doubles as silent 5-click Admin trigger */}
       <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-6">
-          <a
-            href="#top"
-            className="font-display text-lg font-bold tracking-tight text-ink-primary whitespace-nowrap shrink-0"
+          <button
+            type="button"
+            onClick={handleLogoClick}
+            className="font-display text-lg font-bold tracking-tight text-ink-primary whitespace-nowrap shrink-0 select-none bg-transparent border-0 p-0 cursor-pointer"
           >
             ExamSched
-          </a>
+          </button>
 
           <nav
-            aria-label="Các bước lập lịch"
+            aria-label="Điều hướng chính"
             className="flex h-full items-center gap-1 overflow-x-auto"
           >
-            {TABS.map((tab) => {
-              const active = userRole === 'admin' && activeTab === tab.key
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => jumpToStep(tab.key)}
-                  className={`inline-flex h-full shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-sm font-medium transition-colors ${
-                    active
-                      ? 'border-accent-primary text-accent-primary'
-                      : 'border-transparent text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
+            {adminAuthenticated
+              ? ADMIN_TABS.map((tab) => {
+                  const active = activeAdminTab === tab.key
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setActiveAdminTab(tab.key)
+                        scrollToSection('workspace')
+                      }}
+                      className={`inline-flex h-full shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'border-accent-primary text-accent-primary'
+                          : 'border-transparent text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })
+              : PUBLIC_TABS.map((tab) => {
+                  const active = publicTab === tab.key
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setPublicTab(tab.key)
+                        scrollToSection('workspace')
+                      }}
+                      className={`inline-flex h-full shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'border-accent-primary text-accent-primary'
+                          : 'border-transparent text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })}
           </nav>
 
           <div className="flex shrink-0 items-center">
@@ -433,10 +532,9 @@ export function App() {
         </div>
       </header>
 
-      {/* Studio Glass Hero Section */}
+      {/* Studio Glass Hero Section (Compact for 1366x768, SINGLE Role Switcher) */}
       <section id="top" className="relative z-20 border-b border-hairline">
-        <div className="mx-auto max-w-6xl space-y-6 px-6 pb-10 pt-3 lg:pb-12">
-          {/* Top-right compact Studio Lighting control right beneath Hướng dẫn sử dụng */}
+        <div className="mx-auto max-w-6xl space-y-5 px-6 pb-8 pt-3 lg:pb-10">
           <div className="flex justify-end">
             <StudioLightingPanel
               preset={preset}
@@ -446,170 +544,101 @@ export function App() {
             />
           </div>
 
-          {/* Centered Hero Headline, Role Switcher & Quick-Start */}
-          <div className="mx-auto max-w-3xl space-y-5 text-center">
-            <p className="font-mono text-xs text-ink-muted">ExamSched</p>
-
+          <div className="mx-auto max-w-3xl space-y-4 text-center">
             <h1
               className="font-display font-bold tracking-tight text-ink-primary leading-[1.08]"
-              style={{ fontSize: 'clamp(2.25rem, 4.1vw, 3.35rem)' }}
+              style={{ fontSize: 'clamp(2.1rem, 3.9vw, 3.15rem)' }}
             >
               Lập lịch thi thông minh.{' '}
               <span className="italic font-normal text-accent-primary">Không còn trùng ca.</span>
             </h1>
 
-            <p className="mx-auto max-w-2xl text-base leading-relaxed text-ink-secondary">
-              Trải nghiệm xếp lịch thi, chia phòng và tra cứu cá nhân trong không gian kính mờ êm
-              mắt — chọn vai trò sử dụng phù hợp bên dưới để bắt đầu ngay.
+            <p className="mx-auto max-w-2xl text-sm sm:text-base leading-relaxed text-ink-secondary">
+              Tra cứu lịch thi, xem sơ đồ chỗ ngồi lớp học 3D trực quan và theo dõi luồng tránh
+              trùng lịch dễ hiểu cho cả học sinh lẫn giáo viên coi thi.
             </p>
 
-            {/* 3-Role Selector */}
-            <div className="mx-auto max-w-2xl space-y-2.5 pt-1">
-              <span className="block text-xs font-medium text-ink-muted">
-                Bạn đang sử dụng với vai trò nào?
-              </span>
+            {/* Single Public Role Switcher (NO visible Admin card!) */}
+            {!adminAuthenticated ? (
               <div
                 role="group"
-                aria-label="Chọn chế độ người dùng"
-                className="grid gap-2.5 sm:grid-cols-3 text-left"
+                aria-label="Chọn đối tượng tra cứu"
+                className="mx-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-hairline bg-canvas-soft/75 p-1.5"
               >
-                {ROLE_OPTIONS.map((opt) => {
-                  const selected = userRole === opt.id
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => {
-                        setUserRole(opt.id)
-                        scrollToSection('workspace')
-                      }}
-                      className={`studio-tile rounded-xl border p-3.5 text-left ${
-                        selected
-                          ? 'border-accent-primary bg-accent-primary/15 text-ink-primary'
-                          : 'border-hairline bg-canvas-soft/65 text-ink-secondary hover:border-hairline-strong hover:text-ink-primary'
-                      }`}
-                    >
-                      <div className="text-sm font-semibold text-ink-primary">{opt.label}</div>
-                      <div className="mt-0.5 text-[11px] leading-snug text-ink-muted">
-                        {opt.hint}
-                      </div>
-                    </button>
-                  )
-                })}
+                <button
+                  type="button"
+                  aria-pressed={publicRole === 'student'}
+                  onClick={() => {
+                    setPublicRole('student')
+                    setPublicTab('lookup')
+                    scrollToSection('workspace')
+                  }}
+                  className={`studio-tile rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap ${
+                    publicRole === 'student'
+                      ? 'bg-accent-primary text-accent-on-primary'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  Học sinh / Sinh viên
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={publicRole === 'lecturer'}
+                  onClick={() => {
+                    setPublicRole('lecturer')
+                    setPublicTab('lookup')
+                    scrollToSection('workspace')
+                  }}
+                  className={`studio-tile rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap ${
+                    publicRole === 'lecturer'
+                      ? 'bg-accent-primary text-accent-on-primary'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  Giáo viên coi thi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublicTab('classroom3d')
+                    scrollToSection('workspace')
+                  }}
+                  className={`studio-tile rounded-lg px-4 py-2 text-xs sm:text-sm font-medium whitespace-nowrap ${
+                    publicTab === 'classroom3d'
+                      ? 'border border-accent-primary/60 bg-accent-primary/15 text-accent-primary'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  Mở sơ đồ lớp 3D
+                </button>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleLoadDemo('small', true)}
-                className="studio-tile whitespace-nowrap rounded-lg bg-accent-primary px-5 py-2.5 text-sm font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
-              >
-                {busy ? 'Đang tạo dữ liệu...' : 'Dùng thử ngay (24 môn mẫu)'}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleLoadDemo('vju', true)}
-                className="studio-tile whitespace-nowrap rounded-lg border border-hairline-strong bg-canvas-soft/75 px-4 py-2.5 text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary disabled:opacity-50"
-              >
-                Thử bộ lớn (450 môn · 12k SV)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUserRole('admin')
-                  scrollToSection('upload-panel')
-                }}
-                className="whitespace-nowrap px-2 py-2 text-sm font-medium text-accent-primary hover:underline"
-              >
-                Hoặc tải tệp từ máy ↓
-              </button>
-            </div>
+            ) : (
+              <div className="mx-auto inline-flex flex-wrap items-center justify-center gap-3 rounded-xl border border-accent-primary/40 bg-accent-primary/10 px-4 py-2 text-xs text-ink-primary">
+                <span>
+                  Phiên Quản trị đã xác thực ({adminMaskedEmail ?? 'Admin'})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleAdminLogout()}
+                  className="font-semibold text-accent-focal hover:underline whitespace-nowrap"
+                >
+                  Đăng xuất &amp; Ẩn Quản trị
+                </button>
+              </div>
+            )}
           </div>
-
-          {/* 4-Step Quick Jump Strip (Admin workflow summary) */}
-          {userRole === 'admin' && (
-            <div className="studio-glass grid gap-px overflow-hidden rounded-2xl border border-hairline bg-hairline/60 sm:grid-cols-2 lg:grid-cols-4">
-              {OVERVIEW_STEPS.map((st) => {
-                const isCurrent = activeTab === st.tab
-                return (
-                  <button
-                    key={st.num}
-                    type="button"
-                    onClick={() => jumpToStep(st.tab)}
-                    className="flex flex-col justify-between bg-canvas-soft/80 p-4 text-left transition-colors hover:bg-canvas-elevated/85"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`font-mono text-xs font-semibold tabular-nums ${
-                          isCurrent ? 'text-accent-primary' : 'text-ink-muted'
-                        }`}
-                      >
-                        {st.num}
-                      </span>
-                      <span className="text-xs text-accent-primary">Mở →</span>
-                    </div>
-                    <div className="mt-2">
-                      <div className="text-sm font-semibold text-ink-primary">{st.title}</div>
-                      <p className="mt-1 text-xs leading-relaxed text-ink-secondary">{st.summary}</p>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
         </div>
       </section>
 
-      {/* Interactive Workspace */}
+      {/* Main Interactive Workspace */}
       <main id="workspace" className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 py-8">
-        {/* Role Switcher & Active Dataset Strip */}
-        <div className="studio-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-canvas-soft/75 px-5 py-3.5">
-          <div className="text-sm text-ink-secondary">
-            Đang mở: <span className="font-medium text-ink-primary">{run.dataset_name}</span>
-            {' · '}
-            <span>{isMock ? 'Dữ liệu mẫu minh họa' : 'Phiên làm việc thực tế'}</span>
-            {userRole === 'admin' && (
-              <>
-                {' · '}
-                <span className="text-xs text-ink-muted">
-                  Chế độ Quản trị (bản tới sẽ bổ sung xác thực mật khẩu / Gmail)
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {ROLE_OPTIONS.map((opt) => {
-              const selected = userRole === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setUserRole(opt.id)}
-                  className={`studio-tile whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                    selected
-                      ? 'border-accent-primary bg-accent-primary text-accent-on-primary'
-                      : 'border-hairline bg-canvas/60 text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
         {errorBanner && (
           <div
             role="alert"
             className="studio-glass flex items-center justify-between gap-4 rounded-2xl border border-accent-focal/40 bg-accent-focal/10 px-4 py-3 text-sm text-accent-focal"
           >
             <span>
-              <strong>Lưu ý kiểm tra dữ liệu:</strong> {errorBanner}
+              <strong>Lưu ý:</strong> {errorBanner}
             </span>
             <button
               type="button"
@@ -621,58 +650,75 @@ export function App() {
           </div>
         )}
 
-        {/* Dedicated Lecturer or Student Portal */}
-        {(userRole === 'lecturer' || userRole === 'student') && (
-          <RolePortal
-            role={userRole}
-            runId={run.run_id}
-            datasetName={run.dataset_name}
-            isMock={isMock}
-            onLoadQuickDemo={() => void handleLoadDemo('small', false)}
-            busy={busy}
-          />
+        {/* Public Mode: Lookup, 3D Classroom, or Design-Diagram Conflict Flows */}
+        {!adminAuthenticated && (
+          <div className="space-y-6">
+            {publicTab === 'lookup' && (
+              <RolePortal
+                role={publicRole}
+                runId={run.run_id}
+                datasetName={run.dataset_name}
+                isMock={isMock}
+                onLoadQuickDemo={() => void handleLoadPublicRun()}
+                onOpen3DRoom={handleOpen3DRoom}
+                busy={busy}
+              />
+            )}
+
+            {publicTab === 'classroom3d' && (
+              <Classroom3DView
+                runId={run.run_id}
+                preset={preset}
+                isAdmin={false}
+                initialRoomId={focusRoomId}
+                highlightStudentCode={focusStudentCode}
+                slotsPerDay={3}
+              />
+            )}
+
+            {publicTab === 'diagrams' && (
+              <FlowDiagramBoard runId={run.run_id} slotsPerDay={3} />
+            )}
+          </div>
         )}
 
-        {/* Full 4-Step Admin Workspace */}
-        {userRole === 'admin' && (
+        {/* Hidden Admin Mode (Unlocked ONLY after OTP verification) */}
+        {adminAuthenticated && (
           <>
             <section
               id="upload-panel"
               className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-5 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-display text-base font-semibold text-ink-primary">
-                    Bảng điều khiển dữ liệu &amp; chế độ xếp lịch
-                  </h2>
+                <div className="text-sm text-ink-secondary">
+                  Đang quản trị bộ dữ liệu:{' '}
+                  <strong className="font-mono text-ink-primary">{run.dataset_name}</strong>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {TABS.map((tab) => {
-                    const active = activeTab === tab.key
-                    return (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => setActiveTab(tab.key)}
-                        className={`studio-tile whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                          active
-                            ? 'border-accent-primary bg-accent-primary/15 text-accent-primary'
-                            : 'border-hairline bg-canvas/60 text-ink-secondary hover:border-hairline-strong hover:text-ink-primary'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    )
-                  })}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleLoadDemo('small')}
+                    className="studio-tile h-9 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
+                  >
+                    Tạo mẫu 24 môn
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleLoadDemo('vju')}
+                    className="studio-tile h-9 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
+                  >
+                    Tạo mẫu lớn 450 môn
+                  </button>
                 </div>
               </div>
 
               <div className="grid gap-4 border-t border-hairline pt-4 lg:grid-cols-[1.35fr_1fr] lg:items-end">
-                {/* Upload own files */}
                 <div className="space-y-2.5">
                   <p className="text-xs font-medium text-ink-secondary">
-                    Tải tệp danh sách thi từ máy tính của bạn
+                    Tải tệp danh sách thi từ máy tính
                   </p>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <select
@@ -730,13 +776,10 @@ export function App() {
                       onChange={(e) => setAnonymizeUpload(e.target.checked)}
                       className="rounded border-hairline-strong text-accent-primary accent-accent-primary"
                     />
-                    <span>
-                      Tự động che tên &amp; mã cá nhân (khuyên dùng để bảo mật thông tin sinh viên)
-                    </span>
+                    <span>Tự động che tên &amp; mã cá nhân (khuyên dùng để bảo mật)</span>
                   </label>
                 </div>
 
-                {/* Schedule controls */}
                 <div className="space-y-2.5 lg:border-l lg:border-hairline lg:pl-5">
                   <p className="text-xs font-medium text-ink-secondary">
                     Tùy chỉnh cách xếp lịch thi
@@ -746,12 +789,12 @@ export function App() {
                       aria-label="Cách xếp lịch thi"
                       value={algorithm}
                       onChange={(e) => setAlgorithm(e.target.value as ColoringAlgorithm)}
-                      className="h-10 min-w-[200px] flex-1 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-sm leading-normal text-ink-primary"
+                      className="h-10 min-w-[190px] flex-1 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-sm leading-normal text-ink-primary"
                     >
-                      <option value="sa_kempe">Tối ưu nhất (Khuyên dùng — giảm thi sát giờ)</option>
-                      <option value="dsatur">Xếp nhanh tức thì (Ưu tiên môn trùng nhiều)</option>
+                      <option value="sa_kempe">Tối ưu nhất (giảm thi sát giờ)</option>
+                      <option value="dsatur">Xếp nhanh tức thì</option>
                       <option value="welsh_powell">Xếp cơ bản theo thứ tự</option>
-                      <option value="exact_bnb">Tìm lời giải chuẩn tuyệt đối (Bộ nhỏ)</option>
+                      <option value="exact_bnb">Tìm lời giải chuẩn tuyệt đối (bộ nhỏ)</option>
                     </select>
 
                     <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-secondary">
@@ -769,28 +812,26 @@ export function App() {
                     <button
                       type="button"
                       disabled={busy || isMock}
-                      title={
-                        isMock
-                          ? 'Hãy bấm "Dùng thử ngay" hoặc tải tệp lên trước khi xếp lịch'
-                          : 'Chạy lại bước xếp lịch với các tùy chọn hiện tại'
-                      }
                       onClick={() => void handleRunSchedule()}
                       className="studio-tile h-10 whitespace-nowrap rounded-lg bg-accent-primary px-4 text-sm font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
                     >
                       {busy ? 'Đang xếp lịch...' : 'Bắt đầu xếp lịch thi'}
                     </button>
                   </div>
-                  {isMock && (
-                    <p className="text-xs text-ink-muted">
-                      Mẹo: Bạn đang xem số liệu mẫu. Hãy bấm nút &ldquo;Dùng thử ngay (24 môn
-                      mẫu)&rdquo; ở phần mở đầu để bật đầy đủ tính năng xếp lịch tương tác.
-                    </p>
-                  )}
                 </div>
               </div>
+
+              {run.coloring?.exceeded_max_slots && run.coloring.warning_message && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-2.5 text-xs text-accent-focal"
+                >
+                  <strong>Cảnh báo giới hạn số ca:</strong> {run.coloring.warning_message}
+                </div>
+              )}
             </section>
 
-            {activeTab === 'dashboard' && (
+            {activeAdminTab === 'dashboard' && (
               <section className="space-y-6">
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
                   <MetricCard
@@ -804,14 +845,14 @@ export function App() {
                     hint="Thí sinh tham gia"
                   />
                   <MetricCard
-                    label="Cặp môn trùng sinh viên"
+                    label="Cặp môn trùng SV"
                     value={run.graph_stats.num_edges.toLocaleString()}
-                    hint="Không thể thi cùng ca"
+                    hint="Không thi cùng ca"
                   />
                   <MetricCard
                     label="Môn trùng nhiều nhất"
                     value={`${run.graph_stats.max_degree} môn`}
-                    hint="Số môn đụng độ tối đa"
+                    hint="Số môn đụng độ"
                   />
                   <MetricCard
                     label="Tỷ lệ trùng lịch"
@@ -820,17 +861,18 @@ export function App() {
                   />
                 </div>
 
+                <FlowDiagramBoard runId={run.run_id} slotsPerDay={3} />
+
                 <ConflictGraphView
                   graph={graphPreview}
                   minWeight={minWeight}
                   onMinWeightChange={setMinWeight}
-                  onLoadQuickDemo={() => void handleLoadDemo('small')}
                   busy={busy}
                 />
               </section>
             )}
 
-            {activeTab === 'schedule' && (
+            {activeAdminTab === 'schedule' && (
               <ScheduleMatrix
                 coloring={run.coloring}
                 slotsPerDay={3}
@@ -842,8 +884,16 @@ export function App() {
               />
             )}
 
-            {activeTab === 'rooms' && (
+            {activeAdminTab === 'rooms' && (
               <div className="space-y-6">
+                <Classroom3DView
+                  runId={run.run_id}
+                  preset={preset}
+                  isAdmin
+                  initialRoomId={focusRoomId}
+                  highlightStudentCode={focusStudentCode}
+                  slotsPerDay={3}
+                />
                 <MinCutAlertPanel
                   roomAllocation={run.room_allocation}
                   onAllocateRooms={() => void handleAllocateRooms()}
@@ -859,7 +909,7 @@ export function App() {
               </div>
             )}
 
-            {activeTab === 'lookup' && (
+            {activeAdminTab === 'lookup' && (
               <LookupPortal runId={run.run_id} datasetName={run.dataset_name} isMock={isMock} />
             )}
           </>
@@ -869,7 +919,24 @@ export function App() {
       <GuideDrawer
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
-        onNavigateTab={(tab) => jumpToStep(tab)}
+        onNavigateTab={(tab) => {
+          if (adminAuthenticated) {
+            setActiveAdminTab(tab)
+          } else {
+            setPublicTab(tab === 'rooms' ? 'classroom3d' : tab === 'dashboard' ? 'diagrams' : 'lookup')
+          }
+          scrollToSection('workspace')
+        }}
+      />
+
+      <AdminOtpModal
+        open={adminModalOpen}
+        onClose={() => setAdminModalOpen(false)}
+        onAuthenticated={(maskedEmail) => {
+          setAdminAuthenticated(true)
+          setAdminMaskedEmail(maskedEmail)
+          setActiveAdminTab('dashboard')
+        }}
       />
     </div>
   )

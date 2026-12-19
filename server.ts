@@ -11,6 +11,17 @@ import {
   preprocessInstance,
   welshPowell,
 } from './server/coloring.js'
+import {
+  extractBearerToken,
+  getMaskedAdminEmail,
+  isSmtpConfigured,
+  isValidAdminToken,
+  OtpRequestError,
+  requestAdminOtp,
+  requireAdminAuth,
+  revokeAdminToken,
+  verifyAdminOtp,
+} from './server/adminAuth.js'
 import { allocateRoomsForInstance, assignInvigilators } from './server/flow.js'
 import { generateSmallDemo, generateVjuSynthetic } from './server/generator.js'
 import {
@@ -19,7 +30,16 @@ import {
   solveMppReschedule,
   solveSaKempeFast,
 } from './server/metaheuristic.js'
-import type { ColoringAlgorithm, ColoringResponse, ProblemInstance } from './server/models.js'
+import type {
+  ColoringAlgorithm,
+  ColoringResponse,
+  FlowDiagramResponse,
+  ProblemInstance,
+  RoomLayoutConfig,
+  RoomLayoutView,
+  SeatOccupant,
+  SeatOverrideKind,
+} from './server/models.js'
 import {
   anonymizeIdentifier,
   ParserError,
@@ -30,7 +50,7 @@ import {
   parseTorontoTexts,
 } from './server/parsers.js'
 import { exportSchedulePdf, exportScheduleXlsx } from './server/reporting.js'
-import { runStore } from './server/runStore.js'
+import { runStore, type RunRecord } from './server/runStore.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT ?? 3000)
@@ -70,24 +90,417 @@ function wrapSimpleColoring(
   }
 }
 
+function annotateMaxSlots(result: ColoringResponse, maxSlotsRequested: number): ColoringResponse {
+  const exceeded = result.num_slots_used > maxSlotsRequested
+  return {
+    ...result,
+    max_slots_requested: maxSlotsRequested,
+    exceeded_max_slots: exceeded,
+    warning_message: exceeded
+      ? `Cần tối thiểu ${result.num_slots_used} ca thi để không bị trùng sinh viên (vượt giới hạn ${maxSlotsRequested} ca bạn đặt). Hãy tăng "Số ca tối đa" hoặc kiểm tra lại nhóm môn đụng độ nhiều nhất.`
+      : null,
+  }
+}
+
+const roomLayoutOverrides = new Map<string, RoomLayoutConfig>()
+let publicActiveRunId: string | null = null
+
+function defaultLayoutForRoom(room: ProblemInstance['rooms'][number]): RoomLayoutConfig {
+  const cap = Math.max(6, room.capacity)
+  const seatsPerDesk = cap >= 36 ? 2 : cap >= 18 ? 2 : 1
+  const totalDesks = Math.ceil(cap / seatsPerDesk)
+  const cols = totalDesks <= 8 ? 4 : totalDesks <= 18 ? 6 : 8
+  const rows = Math.min(12, Math.max(2, Math.ceil(totalDesks / cols)))
+  const aisleAfterCols = cols >= 6 ? [Math.floor(cols / 2) - 1] : cols >= 4 ? [1] : []
+  return {
+    room_id: room.room_id,
+    room_name: room.name || room.room_id,
+    building: room.building || 'Khu A',
+    capacity: room.capacity,
+    is_accessible: room.is_accessible,
+    rows,
+    cols,
+    seats_per_desk: seatsPerDesk,
+    aisle_after_cols: aisleAfterCols,
+    seat_overrides: {},
+  }
+}
+
+function buildSeatCode(rowIdx: number, deskColIdx: number, seatPos: number, seatsPerDesk: number): string {
+  const rowLetter = String.fromCharCode(65 + (rowIdx % 26))
+  const seatNum = deskColIdx * seatsPerDesk + seatPos + 1
+  return `${rowLetter}${String(seatNum).padStart(2, '0')}`
+}
+
+function getRoomLayoutViews(record: RunRecord, requestedSlot?: number | null): RoomLayoutView[] {
+  const rooms = record.instance.rooms
+  const examById = new Map(record.instance.exams.map((ex) => [ex.exam_id, ex]))
+  const allocsByRoom = new Map<string, Array<{ slot_id: number; exam_id: string; assigned_students: number }>>()
+  if (record.roomAllocation) {
+    for (const a of record.roomAllocation.allocations) {
+      const list = allocsByRoom.get(a.room_id) ?? []
+      list.push({ slot_id: a.slot_id, exam_id: a.exam_id, assigned_students: a.assigned_students })
+      allocsByRoom.set(a.room_id, list)
+    }
+  }
+
+  // Precompute student offset per (exam_id, room_id) so SBD matches /lookup
+  const examRoomOffset = new Map<string, { start: number; count: number }>()
+  if (record.roomAllocation) {
+    const cursorByExam = new Map<string, number>()
+    for (const a of record.roomAllocation.allocations) {
+      const start = cursorByExam.get(a.exam_id) ?? 0
+      examRoomOffset.set(`${a.exam_id}::${a.room_id}`, { start, count: a.assigned_students })
+      cursorByExam.set(a.exam_id, start + a.assigned_students)
+    }
+  }
+
+  return rooms.map((room) => {
+    const overrideKey = `${record.runId}::${room.room_id}`
+    const config = roomLayoutOverrides.get(overrideKey) ?? defaultLayoutForRoom(room)
+    const roomAllocs = allocsByRoom.get(room.room_id) ?? []
+    const slotSet = new Set(roomAllocs.map((a) => a.slot_id))
+    const availableSlots = Array.from(slotSet).sort((a, b) => a - b)
+    const activeSlot =
+      requestedSlot !== undefined && requestedSlot !== null && slotSet.has(requestedSlot)
+        ? requestedSlot
+        : availableSlots[0] ?? null
+
+    const assignedStudentsQueue: Array<{
+      student_id: string
+      seat_number: string
+      exam_id: string
+      course_code: string
+      slot_id: number
+    }> = []
+
+    if (activeSlot !== null) {
+      const slotAllocs = roomAllocs.filter((a) => a.slot_id === activeSlot)
+      for (const sa of slotAllocs) {
+        const exam = examById.get(sa.exam_id)
+        const offsetInfo = examRoomOffset.get(`${sa.exam_id}::${room.room_id}`)
+        if (!exam || !offsetInfo) continue
+        const slice = exam.student_ids.slice(offsetInfo.start, offsetInfo.start + offsetInfo.count)
+        slice.forEach((sid, idx) => {
+          assignedStudentsQueue.push({
+            student_id: sid,
+            seat_number: `SBD-${String(idx + 1).padStart(3, '0')}`,
+            exam_id: exam.exam_id,
+            course_code: exam.course_code,
+            slot_id: activeSlot,
+          })
+        })
+      }
+    }
+
+    const totalSeats = config.rows * config.cols * config.seats_per_desk
+    const occupants: SeatOccupant[] = []
+    let qIdx = 0
+
+    for (let s = 0; s < totalSeats; s++) {
+      const perRow = config.cols * config.seats_per_desk
+      const rowIdx = Math.floor(s / perRow)
+      const inRow = s % perRow
+      const colIdx = Math.floor(inRow / config.seats_per_desk)
+      const seatPos = inRow % config.seats_per_desk
+      const seatCode = buildSeatCode(rowIdx, colIdx, seatPos, config.seats_per_desk)
+      const ov = config.seat_overrides[seatCode]
+
+      if (ov === 'blocked') {
+        occupants.push({
+          seat_index: s,
+          seat_code: seatCode,
+          student_id: null,
+          seat_number: null,
+          exam_id: null,
+          course_code: null,
+          slot_id: activeSlot,
+          status: 'blocked',
+        })
+        continue
+      }
+
+      if (qIdx < assignedStudentsQueue.length) {
+        const st = assignedStudentsQueue[qIdx++]
+        occupants.push({
+          seat_index: s,
+          seat_code: seatCode,
+          student_id: st.student_id,
+          seat_number: st.seat_number,
+          exam_id: st.exam_id,
+          course_code: st.course_code,
+          slot_id: st.slot_id,
+          status: ov === 'priority' ? 'priority' : 'assigned',
+        })
+      } else {
+        occupants.push({
+          seat_index: s,
+          seat_code: seatCode,
+          student_id: null,
+          seat_number: null,
+          exam_id: null,
+          course_code: null,
+          slot_id: activeSlot,
+          status: ov === 'priority' ? 'priority' : 'empty',
+        })
+      }
+    }
+
+    return {
+      config,
+      available_slots: availableSlots,
+      active_slot: activeSlot,
+      occupants,
+    }
+  })
+}
+
+function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
+  const g = record.graph
+  const assignment = record.coloring?.assignment ?? {}
+  const slotsPerDay = record.instance.slots_per_day
+  const examById = new Map(record.instance.exams.map((ex) => [ex.exam_id, ex]))
+
+  const pairs: FlowDiagramResponse['student_flows'] = []
+  for (let u = 0; u < g.numVertices; u++) {
+    for (const [v, w] of g.adj[u].entries()) {
+      if (u >= v) continue
+      const exA = examById.get(g.examIds[u])
+      const exB = examById.get(g.examIds[v])
+      const sA = assignment[g.examIds[u]] ?? null
+      const sB = assignment[g.examIds[v]] ?? null
+      pairs.push({
+        source_exam_id: g.examIds[u],
+        source_code: exA?.course_code ?? g.examIds[u],
+        target_exam_id: g.examIds[v],
+        target_code: exB?.course_code ?? g.examIds[v],
+        shared_students: w,
+        source_slot: sA,
+        target_slot: sB,
+        resolved: sA === null || sB === null || sA !== sB,
+      })
+    }
+  }
+  pairs.sort((a, b) => Number(a.resolved) - Number(b.resolved) || b.shared_students - a.shared_students)
+  const studentFlows = pairs.slice(0, 14)
+
+  const invById = new Map(record.instance.invigilators.map((iv) => [iv.invigilator_id, iv]))
+  const dutiesByInv = new Map<string, FlowDiagramResponse['invigilator_flows'][number]['day_pairs']>()
+  if (record.invigilators) {
+    for (const a of record.invigilators.assignments) {
+      const ex = examById.get(a.exam_id)
+      const list = dutiesByInv.get(a.invigilator_id) ?? []
+      list.push({
+        slot_id: a.slot_id,
+        day: Math.floor(a.slot_id / slotsPerDay) + 1,
+        slot_in_day: (a.slot_id % slotsPerDay) + 1,
+        room_id: a.room_id,
+        exam_id: a.exam_id,
+        course_code: ex?.course_code ?? a.exam_id,
+      })
+      dutiesByInv.set(a.invigilator_id, list)
+    }
+  }
+
+  const invigilatorFlows: FlowDiagramResponse['invigilator_flows'] = []
+  for (const [invId, list] of dutiesByInv.entries()) {
+    list.sort((a, b) => a.slot_id - b.slot_id)
+    const invMeta = invById.get(invId)
+    let hasConflict = false
+    let conflictNote = 'An toàn — không trùng ca trực'
+
+    const seenSlots = new Set<number>()
+    for (const item of list) {
+      if (seenSlots.has(item.slot_id)) {
+        hasConflict = true
+        conflictNote = `Trùng 2 phòng trong Ngày ${item.day} · Ca ${item.slot_in_day}`
+        break
+      }
+      if (invMeta?.unavailable_slots.has(item.slot_id)) {
+        hasConflict = true
+        conflictNote = `Xung đột ca bận Ngày ${item.day} · Ca ${item.slot_in_day}`
+        break
+      }
+      if (invMeta?.taught_exam_ids.has(item.exam_id)) {
+        hasConflict = true
+        conflictNote = `Gác đúng môn mình dạy (${item.course_code})`
+        break
+      }
+      seenSlots.add(item.slot_id)
+    }
+
+    invigilatorFlows.push({
+      invigilator_id: invId,
+      name: invMeta?.name ?? invId,
+      shift_count: list.length,
+      day_pairs: list,
+      has_conflict: hasConflict,
+      conflict_note: conflictNote,
+    })
+  }
+  invigilatorFlows.sort(
+    (a, b) => Number(b.has_conflict) - Number(a.has_conflict) || b.shift_count - a.shift_count,
+  )
+
+  const totalRoomCapacity = record.instance.rooms.reduce((sum, r) => sum + r.capacity, 0)
+  const slotDemand = new Map<number, { demand: number; exams: Set<string>; rooms: Set<string> }>()
+  if (record.roomAllocation) {
+    for (const a of record.roomAllocation.allocations) {
+      const entry = slotDemand.get(a.slot_id) ?? { demand: 0, exams: new Set(), rooms: new Set() }
+      entry.demand += a.assigned_students
+      entry.exams.add(examById.get(a.exam_id)?.course_code ?? a.exam_id)
+      entry.rooms.add(a.room_id)
+      slotDemand.set(a.slot_id, entry)
+    }
+  }
+
+  const diagBySlot = new Map(
+    (record.roomAllocation?.min_cut_diagnostics ?? []).map((d) => [d.slot_id, d]),
+  )
+
+  const roomBottlenecks: FlowDiagramResponse['room_bottlenecks'] = []
+  const allSlots = Array.from(new Set([...slotDemand.keys(), ...diagBySlot.keys()])).sort((a, b) => a - b)
+  for (const slotId of allSlots) {
+    const diag = diagBySlot.get(slotId)
+    const info = slotDemand.get(slotId)
+    const demand = diag?.total_demand ?? info?.demand ?? 0
+    const maxFlow = diag?.max_flow_value ?? demand
+    const deficit = diag?.seat_deficit ?? 0
+    const status: 'ok' | 'tight' | 'deficit' =
+      deficit > 0 ? 'deficit' : totalRoomCapacity > 0 && demand >= totalRoomCapacity * 0.85 ? 'tight' : 'ok'
+    roomBottlenecks.push({
+      slot_id: slotId,
+      day: Math.floor(slotId / slotsPerDay) + 1,
+      slot_in_day: (slotId % slotsPerDay) + 1,
+      total_demand: demand,
+      max_flow_value: maxFlow,
+      seat_deficit: deficit,
+      contending_exams: diag
+        ? diag.contending_exam_ids.map((eid) => examById.get(eid)?.course_code ?? eid)
+        : Array.from(info?.exams ?? []),
+      saturated_rooms: diag?.saturated_room_ids ?? Array.from(info?.rooms ?? []).slice(0, 6),
+      status,
+    })
+  }
+  roomBottlenecks.sort((a, b) => b.seat_deficit - a.seat_deficit || b.total_demand - a.total_demand)
+
+  return {
+    run_id: record.runId,
+    slots_per_day: slotsPerDay,
+    student_flows: studentFlows,
+    invigilator_flows: invigilatorFlows.slice(0, 12),
+    room_bottlenecks: roomBottlenecks.slice(0, 10),
+  }
+}
+
+function seedPublicActiveRun(): RunRecord {
+  const inst = generateSmallDemo(42)
+  const record = runStore.create(inst)
+  const model = preprocessInstance(inst)
+  const g = model.graph
+  const { bestClique } = bronKerboschPivot(g, 500, 64)
+  const initColors = dsatur(g, model.preassigned)
+  const maxInit = initColors.length > 0 ? Math.max(...initColors) + 1 : 1
+  const requestedSlots = Math.max(18, maxInit)
+  const coloring = solveSaKempeFast(g, initColors, {
+    numSlots: requestedSlots,
+    fixedNodes: model.fixedNodes,
+    cliqueLowerBound: bestClique.length,
+    seed: 42,
+    maxIterations: 4000,
+    sameDayForbidden: model.sameDayForbidden.size > 0 ? model.sameDayForbidden : null,
+    slotsPerDay: inst.slots_per_day,
+  })
+  record.coloring = annotateMaxSlots(coloring, requestedSlots)
+  record.roomAllocation = allocateRoomsForInstance(
+    inst,
+    coloring.assignment,
+    model.separateRoomCounts.size > 0 ? model.separateRoomCounts : null,
+  )
+  record.invigilators = assignInvigilators(record.roomAllocation.allocations, inst.invigilators)
+  record.status = 'completed'
+  runStore.save(record)
+  publicActiveRunId = record.runId
+  return record
+}
+
 async function startServer(): Promise<void> {
   const app = express()
   app.use(express.json({ limit: '25mb' }))
+
+  seedPublicActiveRun()
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ready: true, seed: 42, summary: 'CoreStatus(ready=True, seed=42)' })
   })
 
-  app.post('/api/v1/runs/demo', (req: Request, res: Response) => {
+  // Public active read-only run for students & lecturers
+  app.get('/api/v1/public/active-run', (_req: Request, res: Response) => {
+    const record = (publicActiveRunId && runStore.get(publicActiveRunId)) || seedPublicActiveRun()
+    res.json(record.toStatusResponse())
+  })
+
+  // Hidden Admin OTP Auth routes
+  app.get('/api/v1/admin/auth/status', (_req: Request, res: Response) => {
+    res.json({
+      configured_email_masked: getMaskedAdminEmail(),
+      smtp_configured: isSmtpConfigured(),
+      gmail_oauth_ready: true,
+    })
+  })
+
+  app.get('/api/v1/admin/auth/me', (req: Request, res: Response) => {
+    const token = extractBearerToken(req)
+    res.json({
+      authenticated: isValidAdminToken(token),
+      admin_email_masked: isValidAdminToken(token) ? getMaskedAdminEmail() : null,
+    })
+  })
+
+  app.post('/api/v1/admin/auth/request-otp', async (req: Request, res: Response) => {
+    try {
+      const gmailToken = extractBearerToken(req)
+      const result = await requestAdminOtp(gmailToken)
+      res.json(result)
+    } catch (err) {
+      if (err instanceof OtpRequestError) {
+        res.status(err.status).json({ detail: err.message })
+        return
+      }
+      res.status(500).json({ detail: err instanceof Error ? err.message : 'Không thể gửi mã OTP.' })
+    }
+  })
+
+  app.post('/api/v1/admin/auth/verify-otp', (req: Request, res: Response) => {
+    try {
+      const code = String((req.body as { code?: unknown } | undefined)?.code ?? '')
+      const result = verifyAdminOtp(code)
+      res.json(result)
+    } catch (err) {
+      if (err instanceof OtpRequestError) {
+        res.status(err.status).json({ detail: err.message })
+        return
+      }
+      res.status(500).json({ detail: 'Lỗi xác minh mã OTP.' })
+    }
+  })
+
+  app.post('/api/v1/admin/auth/logout', (req: Request, res: Response) => {
+    revokeAdminToken(extractBearerToken(req))
+    res.json({ ok: true })
+  })
+
+  app.post('/api/v1/runs/demo', requireAdminAuth, (req: Request, res: Response) => {
     const preset = req.query.preset === 'vju' ? 'vju' : 'small'
     const seed = Number.parseInt(String(req.query.seed ?? '42'), 10) || 42
     const inst =
       preset === 'vju' ? generateVjuSynthetic(450, 12000, seed) : generateSmallDemo(seed)
     const record = runStore.create(inst)
+    publicActiveRunId = record.runId
     res.json(record.toStatusResponse())
   })
 
-  app.post('/api/v1/runs/upload-json', (req: Request, res: Response) => {
+  app.post('/api/v1/runs/upload-json', requireAdminAuth, (req: Request, res: Response) => {
     try {
       const payload = req.body as {
         name?: string
@@ -181,6 +594,7 @@ async function startServer(): Promise<void> {
 
   app.post(
     '/api/v1/runs/upload-files',
+    requireAdminAuth,
     upload.fields([
       { name: 'primary_file', maxCount: 1 },
       { name: 'secondary_file', maxCount: 1 },
@@ -241,6 +655,7 @@ async function startServer(): Promise<void> {
           return
         }
         const record = runStore.create(inst)
+        publicActiveRunId = record.runId
         res.json(record.toStatusResponse())
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Invalid file input'
@@ -259,7 +674,7 @@ async function startServer(): Promise<void> {
     res.json(record.toStatusResponse())
   })
 
-  app.get('/api/v1/runs/:runId/graph', (req: Request, res: Response) => {
+  app.get('/api/v1/runs/:runId/graph', requireAdminAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -309,7 +724,86 @@ async function startServer(): Promise<void> {
     })
   })
 
-  app.post('/api/v1/runs/:runId/schedule', (req: Request, res: Response) => {
+  app.get('/api/v1/runs/:runId/rooms-layout', (req: Request, res: Response) => {
+    const runId = String(req.params.runId)
+    const record = runStore.get(runId)
+    if (!record) {
+      res.status(404).json({ detail: `Run '${runId}' not found` })
+      return
+    }
+    const rawSlot = req.query.slot_id
+    const parsedSlot =
+      rawSlot !== undefined && rawSlot !== '' && Number.isFinite(Number(rawSlot))
+        ? Number.parseInt(String(rawSlot), 10)
+        : null
+    res.json({
+      run_id: record.runId,
+      rooms: getRoomLayoutViews(record, parsedSlot),
+    })
+  })
+
+  app.put('/api/v1/runs/:runId/rooms-layout/:roomId', requireAdminAuth, (req: Request, res: Response) => {
+    const runId = String(req.params.runId)
+    const roomId = String(req.params.roomId)
+    const record = runStore.get(runId)
+    if (!record) {
+      res.status(404).json({ detail: `Run '${runId}' not found` })
+      return
+    }
+    const room = record.instance.rooms.find((r) => r.room_id === roomId)
+    if (!room) {
+      res.status(404).json({ detail: `Room '${roomId}' not found` })
+      return
+    }
+    const body = (req.body ?? {}) as {
+      rows?: number
+      cols?: number
+      seats_per_desk?: number
+      aisle_after_cols?: number[]
+      seat_overrides?: Record<string, SeatOverrideKind>
+    }
+    const rows = Math.min(12, Math.max(2, Number(body.rows ?? 4) || 4))
+    const cols = Math.min(10, Math.max(2, Number(body.cols ?? 4) || 4))
+    const seatsPerDesk = Math.min(4, Math.max(1, Number(body.seats_per_desk ?? 2) || 2))
+    const aisles = Array.isArray(body.aisle_after_cols)
+      ? body.aisle_after_cols
+          .map((n) => Number(n))
+          .filter((n) => Number.isInteger(n) && n >= 0 && n < cols - 1)
+      : []
+    const overrides: Record<string, SeatOverrideKind> = {}
+    if (body.seat_overrides && typeof body.seat_overrides === 'object') {
+      for (const [k, v] of Object.entries(body.seat_overrides)) {
+        if (v === 'priority' || v === 'blocked') overrides[k.slice(0, 12)] = v
+      }
+    }
+    roomLayoutOverrides.set(`${record.runId}::${room.room_id}`, {
+      room_id: room.room_id,
+      room_name: room.name || room.room_id,
+      building: room.building || 'Khu A',
+      capacity: rows * cols * seatsPerDesk,
+      is_accessible: room.is_accessible,
+      rows,
+      cols,
+      seats_per_desk: seatsPerDesk,
+      aisle_after_cols: aisles,
+      seat_overrides: overrides,
+    })
+    const views = getRoomLayoutViews(record)
+    const updated = views.find((v) => v.config.room_id === room.room_id)
+    res.json(updated ?? { ok: true })
+  })
+
+  app.get('/api/v1/runs/:runId/flow-diagrams', (req: Request, res: Response) => {
+    const runId = String(req.params.runId)
+    const record = runStore.get(runId)
+    if (!record) {
+      res.status(404).json({ detail: `Run '${runId}' not found` })
+      return
+    }
+    res.json(buildFlowDiagrams(record))
+  })
+
+  app.post('/api/v1/runs/:runId/schedule', requireAdminAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -382,10 +876,11 @@ async function startServer(): Promise<void> {
         })
       }
 
-      record.coloring = result
+      record.coloring = annotateMaxSlots(result, maxSlots)
       record.status = 'completed'
       record.errorMessage = null
       runStore.save(record)
+      publicActiveRunId = record.runId
       res.json(record.toStatusResponse())
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Scheduling failed'
@@ -396,7 +891,7 @@ async function startServer(): Promise<void> {
     }
   })
 
-  app.post('/api/v1/runs/:runId/reschedule-mpp', (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/reschedule-mpp', requireAdminAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -424,6 +919,7 @@ async function startServer(): Promise<void> {
         record.instance.num_slots,
         body.seed ?? 42,
       )
+      out.new_coloring = annotateMaxSlots(out.new_coloring, record.instance.num_slots)
       record.coloring = out.new_coloring
       runStore.save(record)
       res.json(out)
@@ -432,7 +928,7 @@ async function startServer(): Promise<void> {
     }
   })
 
-  app.post('/api/v1/runs/:runId/rooms', (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/rooms', requireAdminAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -454,7 +950,7 @@ async function startServer(): Promise<void> {
     res.json(result)
   })
 
-  app.post('/api/v1/runs/:runId/invigilators', (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/invigilators', requireAdminAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -535,6 +1031,7 @@ async function startServer(): Promise<void> {
           }
           cumulative += rm.assigned_students
         }
+        const hasRooms = examRooms.length > 0
         studentExams.push({
           exam_id: exam.exam_id,
           course_code: exam.course_code,
@@ -544,7 +1041,7 @@ async function startServer(): Promise<void> {
           day: slot !== null ? Math.floor(slot / slotsPerDay) + 1 : null,
           slot_in_day: slot !== null ? (slot % slotsPerDay) + 1 : null,
           time_window: slot !== null ? formatSlotTimeWindow(slot, slotsPerDay, exam.duration_minutes) : null,
-          seat_number: `SBD-${String(seatInRoom).padStart(3, '0')}`,
+          seat_number: hasRooms ? `SBD-${String(seatInRoom).padStart(3, '0')}` : null,
           assigned_room: assignedRoom,
           rooms: examRooms,
         })
@@ -593,6 +1090,16 @@ async function startServer(): Promise<void> {
     const studentId = typeof req.query.student_id === 'string' && req.query.student_id.trim()
       ? req.query.student_id.trim()
       : null
+
+    // Full schedule exports (xlsx or master pdf) require Admin OTP authentication
+    if (format === 'xlsx' || !studentId) {
+      if (!isValidAdminToken(extractBearerToken(req))) {
+        res.status(401).json({
+          detail: 'Xuất toàn bộ lịch thi chỉ dành cho Quản trị viên đã xác thực OTP.',
+        })
+        return
+      }
+    }
 
     if (format === 'xlsx') {
       const buf = exportScheduleXlsx(record)

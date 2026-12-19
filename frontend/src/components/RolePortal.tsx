@@ -10,6 +10,7 @@ interface Props {
   datasetName: string
   isMock: boolean
   onLoadQuickDemo: () => void
+  onOpen3DRoom?: (roomId: string, studentCode?: string | null) => void
   busy: boolean
 }
 
@@ -19,6 +20,7 @@ export function RolePortal({
   datasetName,
   isMock,
   onLoadQuickDemo,
+  onOpen3DRoom,
   busy,
 }: Props) {
   const [code, setCode] = useState('')
@@ -196,7 +198,7 @@ export function RolePortal({
                         )}
                       </td>
                       <td className="px-4 font-semibold text-accent-primary">
-                        {ex.seat_number ?? 'SBD-001'}
+                        {ex.seat_number ?? '—'}
                       </td>
                       <td className="px-4 text-ink-primary">
                         {ex.slot_id !== null
@@ -207,8 +209,23 @@ export function RolePortal({
                         {ex.time_window ?? `${ex.duration_minutes} phút`}
                       </td>
                       <td className="px-4 text-ink-primary">
-                        {ex.assigned_room ??
-                          (ex.rooms.length > 0 ? ex.rooms.map((r) => r.room_id).join(', ') : 'Chưa chia phòng')}
+                        <div className="flex items-center gap-2">
+                          <span>
+                            {ex.assigned_room ??
+                              (ex.rooms.length > 0 ? ex.rooms.map((r) => r.room_id).join(', ') : 'Chưa chia phòng')}
+                          </span>
+                          {onOpen3DRoom && (ex.assigned_room || ex.rooms[0]?.room_id) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpen3DRoom(ex.assigned_room ?? ex.rooms[0].room_id, result.query)
+                              }
+                              className="font-sans text-[11px] font-medium text-accent-primary hover:underline whitespace-nowrap"
+                            >
+                              Xem 3D →
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -257,7 +274,7 @@ export function RolePortal({
                     }`}
                   >
                     Ngày {day}
-                    {idx === 0 ? ' (Hôm nay)' : ''}
+                    {idx === 0 ? ' (Ngày đầu)' : ''}
                   </button>
                 ))}
               </div>
@@ -292,7 +309,20 @@ export function RolePortal({
                       <td className="px-4 font-semibold text-accent-primary">
                         {d.time_window ?? `${d.duration_minutes ?? 90} phút`}
                       </td>
-                      <td className="px-4 text-ink-primary">{d.room_id}</td>
+                      <td className="px-4 text-ink-primary">
+                        <div className="flex items-center gap-2">
+                          <span>{d.room_id}</span>
+                          {onOpen3DRoom && (
+                            <button
+                              type="button"
+                              onClick={() => onOpen3DRoom(d.room_id, null)}
+                              className="font-sans text-[11px] font-medium text-accent-primary hover:underline whitespace-nowrap"
+                            >
+                              Sơ đồ 3D →
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-4 font-sans text-ink-primary">
                         <span className="font-mono font-semibold">{d.course_code ?? d.exam_id}</span>
                         {d.course_name && (
