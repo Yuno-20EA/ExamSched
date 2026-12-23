@@ -1,0 +1,8 @@
+# Exclude duplicated setting_env copies (canonical copies live in .agent/skills/, .antigravity/, AGENTS.md)
+setting_env/skills/
+setting_env/rules/
+
+# Exclude vendored diagram-design helper scripts/references/assets (keep SKILL.md node)
+.agent/skills/diagram-design/scripts/
+.agent/skills/diagram-design/references/
+.agent/skills/diagram-design/assets/
