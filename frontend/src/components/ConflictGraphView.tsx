@@ -343,7 +343,7 @@ export function ConflictGraphView({
         </summary>
         <div className="mt-3 space-y-1.5 border-t border-hairline pt-3 font-mono">
           <div>
-            Hiển thị top {graph.nodes.length} đỉnh bậc cao nhất · Số cạnh đang vẽ (w_uv ≥{' '}
+            Hiển thị top {graph.nodes.length} đỉnh bậc cao nhất, số cạnh đang vẽ (w_uv ≥{' '}
             {minWeight}): {graph.edges.length}
           </div>
           <div>

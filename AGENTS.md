@@ -34,4 +34,14 @@ This file combines **Ponytail** concise-coding discipline with the **ExamSched M
 - **Parallel Backend Note:** `server.ts` serves the live AI Studio preview runtime; keep API contracts aligned with `backend/` (Python FastAPI) for final academic submission (R1/R2).
 - **Local-Only Pending Benchmarks:** On a machine with network + Python/Docker, run `EXAMSCHED_DOWNLOAD=1 bash benchmarks/run_all_experiments.sh`, `python -m benchmarks.profile_and_compare` (sync `profiling_report.json`), `mutmut` on `edmonds_karp.py`, and `docker compose up --build`.
 
+---
+
+## Part 4: Installed Optimization & Frontend Design Skills (`.agent/skills/`)
+- **`shrink-anything` (`.agent/skills/shrink-anything/SKILL.md`):** Use for code evaluation, dead-code/unused-dependency/duplicate cleanup, and bundle shrinking. Every cut MUST be verified against the full test & build suite (`pytest`, `mypy --strict`, `ruff`, `npm run build`). Never skip/edit tests to pass a cut; never remove `core/exact/` or public API routes without proof they are unreachable.
+- **UI/UX Redesign Trio (Mode: `Operate` for dashboards/admin/tools, `Read` for docs/guides):**
+  - **`hallmark` (`.agent/skills/hallmark/SKILL.md`):** Enforces the 16 non-waivable Floor rules (all colours/fonts via `:root` tokens; no `transition: all` or animating `width`/`height`/`top`/`left`; `overflow-x: clip`; `:focus-visible` instant; `prefers-reduced-motion: reduce`; no invented metrics; no eyebrows / tracked uppercase labels / middle dots / arrows glued to text / decorative status dots / nested cards / emoji icons; capped centred container; run `sloplint.mjs --render`).
+  - **`taste-skill` (`.agent/skills/taste-skill/SKILL.md`):** Dashboard starts inside the task, pairs answers with evidence, reconciles totals after filtering, plain Vietnamese copy, zero card trios / badges / glow / decorative rules, single-color icons, responsive mobile + desktop browser check (`look.mjs`).
+  - **`impeccable` (`.agent/skills/impeccable/SKILL.md`):** Full lifecycle commands (`critique`, `audit`, `polish`, `distill`, `harden`, `typeset`, `layout`, `optimize`, `adapt`, `document`). Always read `reference/craft-floor.md` before any UI edit and verify rendered pages at shipped sizes.
+
+
 

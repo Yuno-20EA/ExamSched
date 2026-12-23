@@ -137,7 +137,7 @@ export function LookupPortal({ runId, datasetName, isMock }: Props) {
                           </td>
                           <td className="px-4 text-ink-primary">
                             {ex.slot_id !== null
-                              ? `Ngày ${ex.day} · Ca ${ex.slot_in_day ?? (ex.slot_id % 3) + 1} (${ex.time_window ?? `${ex.duration_minutes} phút`})`
+                              ? `Ngày ${ex.day}, Ca ${ex.slot_in_day ?? (ex.slot_id % 3) + 1} (${ex.time_window ?? `${ex.duration_minutes} phút`})`
                               : 'Chưa xếp'}
                           </td>
                           <td className="px-4 text-ink-primary">
@@ -175,7 +175,7 @@ export function LookupPortal({ runId, datasetName, isMock }: Props) {
                       {result.invigilator_duties.map((d, idx) => (
                         <tr key={`${d.slot_id}-${d.room_id}-${idx}`} className="h-10">
                           <td className="px-4 text-ink-primary">
-                            Ngày {d.day} · Ca {d.slot_in_day ?? (d.slot_id % 3) + 1}
+                            Ngày {d.day}, Ca {d.slot_in_day ?? (d.slot_id % 3) + 1}
                           </td>
                           <td className="px-4 font-semibold text-accent-primary">
                             {d.time_window ?? `${d.duration_minutes ?? 90} phút`}

@@ -167,8 +167,7 @@ export function ScheduleMatrix({
             <strong>Đã điều chỉnh xong:</strong> Số sinh viên phải đổi giờ thi là{' '}
             <span className="font-mono font-semibold text-accent-primary tabular-nums">
               {mppReport.affected_students.toLocaleString()} người
-            </span>{' '}
-            · Có{' '}
+            </span>, có{' '}
             <span className="font-mono font-semibold tabular-nums">
               {mppReport.changed_exams.length}
             </span>{' '}
@@ -225,7 +224,7 @@ export function ScheduleMatrix({
               >
                 <div className="flex items-center justify-between border-b border-hairline pb-2 text-xs">
                   <span className="font-semibold text-ink-primary">
-                    Ca {slotId + 1} · Ngày {day} (Kíp {slotInDay})
+                    Ca {slotId + 1}, Ngày {day} (Kíp {slotInDay})
                   </span>
                   <span className="font-mono text-ink-muted tabular-nums">
                     {examsInSlot.length} môn
@@ -282,7 +281,7 @@ export function ScheduleMatrix({
       <details className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-5 text-xs text-ink-secondary">
         <summary className="cursor-pointer font-medium text-ink-primary select-none">
           Xem chi tiết kỹ thuật (Cận dưới LB/UB, Khoảng cách Gap, Phạt Toronto &amp; Biểu đồ hội tụ
-          — R6/R7 · M4/M5)
+          , R6/R7, M4/M5)
         </summary>
         <div className="mt-4 space-y-4 border-t border-hairline pt-4">
           <div className="grid grid-cols-2 gap-3 font-mono md:grid-cols-5">
@@ -323,7 +322,7 @@ export function ScheduleMatrix({
                   Đồ thị Hội tụ Simulated Annealing (Chuỗi Kempe)
                 </span>
                 <span className="font-mono text-ink-muted tabular-nums">
-                  Xung đột ca kề: {coloring.consecutive_conflicts} · Thời gian:{' '}
+                  Xung đột ca kề: {coloring.consecutive_conflicts}, Thời gian:{' '}
                   {coloring.solve_time_ms.toFixed(1)} ms
                 </span>
               </div>

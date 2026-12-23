@@ -2,7 +2,7 @@ import type { RunStatusResponse } from '../types/api'
 
 export const MOCK_RUN: RunStatusResponse = {
   run_id: 'mock-vju-sprint1',
-  dataset_name: 'Bộ dữ liệu mẫu VJU (450 môn · 12.000 SV)',
+  dataset_name: 'Bộ dữ liệu mẫu VJU (450 môn, 12.000 SV)',
   status: 'completed',
   error_message: null,
   graph_stats: {

@@ -146,7 +146,7 @@ function StudentConflictDiagram({
   const visibleFlows = onlyConflicts ? conflictFlows : flows
 
   const fmtSlot = (s: number | null) =>
-    s === null ? 'Chưa xếp' : `N${Math.floor(s / slotsPerDay) + 1}·C${(s % slotsPerDay) + 1}`
+    s === null ? 'Chưa xếp' : `N${Math.floor(s / slotsPerDay) + 1} C${(s % slotsPerDay) + 1}`
 
   return (
     <div className="space-y-4">
@@ -235,11 +235,19 @@ function StudentConflictDiagram({
 
                   <span
                     aria-hidden="true"
-                    className={`font-mono text-sm font-semibold ${
+                    className={`inline-flex items-center justify-center ${
                       isConflict ? 'text-accent-focal' : 'text-accent-ok'
                     }`}
                   >
-                    {isConflict ? '✕' : '≠'}
+                    {isConflict ? (
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5">
+                        <path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5">
+                        <path d="M3 6h10M3 10h10M11 3L5 13" strokeLinecap="round" />
+                      </svg>
+                    )}
                   </span>
 
                   <div className="min-w-0 rounded-lg border border-hairline-strong bg-canvas-soft px-2.5 py-2 text-right">
@@ -301,7 +309,7 @@ function InvigilatorConflictDiagram({
                   inv.has_conflict ? 'text-accent-focal' : 'text-accent-ok'
                 }`}
               >
-                {inv.shift_count} ca · {inv.conflict_note}
+                {inv.shift_count} ca ({inv.conflict_note})
               </span>
             </div>
 
@@ -310,14 +318,14 @@ function InvigilatorConflictDiagram({
                 <div key={`${dp.slot_id}-${dp.room_id}-${i}`} className="flex items-center gap-2">
                   <div className="rounded-lg border border-hairline-strong bg-canvas-soft px-2.5 py-1.5 text-[11px] font-mono tabular-nums">
                     <span className="font-semibold text-accent-primary">
-                      N{dp.day}·C{dp.slot_in_day}
+                      N{dp.day} C{dp.slot_in_day}
                     </span>{' '}
                     <span className="text-ink-primary">{dp.room_id}</span>{' '}
                     <span className="text-ink-muted">({dp.course_code})</span>
                   </div>
                   {i < inv.day_pairs.length - 1 && (
                     <span aria-hidden="true" className="text-ink-muted">
-                      →
+                      /
                     </span>
                   )}
                 </div>
@@ -346,7 +354,7 @@ function RoomFlowDiagram({
   return (
     <div className="space-y-3">
       <p className="text-xs text-ink-secondary">
-        Theo dõi luồng từ <strong>Môn thi → Tổng số ghế cần → Sức chứa đáp ứng</strong> ở từng ca
+        Theo dõi luồng từ <strong>Môn thi, tổng số ghế cần, đến sức chứa đáp ứng</strong> ở từng ca
         để nhận biết ngay ca nào đủ chỗ, ca nào gần đầy hoặc đang thiếu ghế.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -377,19 +385,22 @@ function RoomFlowDiagram({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-sm font-semibold text-ink-primary">
-                  Ngày {b.day} · Ca {b.slot_in_day}
+                  Ngày {b.day}, Ca {b.slot_in_day}
                 </span>
                 <span className={`text-xs font-semibold ${color}`}>{label}</span>
               </div>
-              <div className="flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-ink-secondary">
                 <span>{b.contending_exams.length} môn</span>
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true">/</span>
                 <span>Cần {b.total_demand} ghế</span>
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true">/</span>
                 <span>Xếp được {b.max_flow_value}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/50">
-                <div className={`h-full transition-all duration-300 ${barBg}`} style={{ width: `${pct}%` }} />
+                <div
+                  className={`h-full w-full origin-left transition-transform duration-300 ${barBg}`}
+                  style={{ transform: `scaleX(${pct / 100})` }}
+                />
               </div>
               <div className="text-[11px] text-ink-muted">
                 Phòng liên quan: <span className="font-mono text-ink-secondary">{b.saturated_rooms.join(', ') || '—'}</span>

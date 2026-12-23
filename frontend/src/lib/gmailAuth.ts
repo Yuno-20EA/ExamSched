@@ -40,8 +40,9 @@ export async function signInWithGoogleForGmail(): Promise<{ user: User; accessTo
     if (!credential?.accessToken) {
       throw new Error('Không lấy được quyền gửi email từ tài khoản Google.')
     }
-    cachedGmailAccessToken = credential.accessToken
-    return { user: result.user, accessToken: cachedGmailAccessToken }
+    const token = credential.accessToken
+    cachedGmailAccessToken = token
+    return { user: result.user, accessToken: token }
   } finally {
     isSigningIn = false
   }

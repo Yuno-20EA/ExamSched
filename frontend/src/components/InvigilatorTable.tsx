@@ -70,12 +70,12 @@ export function InvigilatorTable({
               <span>
                 Ít nhất: <strong className="text-ink-primary">{invigilators.min_load} ca/người</strong>
               </span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true">/</span>
               <span>
                 Nhiều nhất:{' '}
                 <strong className="text-ink-primary">{invigilators.max_load} ca/người</strong>
               </span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true">/</span>
               <span>
                 Tổng lượt coi:{' '}
                 <strong className="text-ink-primary">
@@ -134,10 +134,10 @@ export function InvigilatorTable({
 
           <details className="rounded-md border border-hairline bg-canvas p-3 text-xs text-ink-secondary">
             <summary className="cursor-pointer font-medium text-ink-primary select-none">
-              Xem chi tiết kỹ thuật (Circulation với cận dưới &amp; Hopcroft-Karp — T3 · F4)
+              Xem chi tiết kỹ thuật (Circulation với cận dưới và Hopcroft-Karp, T3 F4)
             </summary>
             <div className="mt-2 border-t border-hairline pt-2 font-mono">
-              Thời gian giải bài toán cân bằng tải: {invigilators.solve_time_ms.toFixed(1)} ms ·
+              Thời gian giải bài toán cân bằng tải: {invigilators.solve_time_ms.toFixed(1)} ms,
               Độ lệch tải max−min = {invigilators.max_load - invigilators.min_load} ca.
             </div>
           </details>

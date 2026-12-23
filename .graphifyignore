@@ -2,7 +2,19 @@
 setting_env/skills/
 setting_env/rules/
 
-# Exclude vendored diagram-design helper scripts/references/assets (keep SKILL.md node)
+# Exclude vendored skill helper scripts/references/assets/subskills (keep each SKILL.md node indexed)
 .agent/skills/diagram-design/scripts/
 .agent/skills/diagram-design/references/
 .agent/skills/diagram-design/assets/
+.agent/skills/hallmark/references/
+.agent/skills/hallmark/scripts/
+.agent/skills/hallmark/assets/
+.agent/skills/impeccable/reference/
+.agent/skills/impeccable/scripts/
+.agent/skills/impeccable/assets/
+.agent/skills/taste-skill/references/
+.agent/skills/taste-skill/scripts/
+.agent/skills/taste-skill/subskills/
+.agent/skills/taste-skill/assets/
+.agent/skills/taste-skill/examples/
+.agent/skills/taste-skill/tools/

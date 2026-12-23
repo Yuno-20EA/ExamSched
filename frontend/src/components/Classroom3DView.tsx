@@ -726,7 +726,7 @@ export function Classroom3DView({
     const roomLabel = activeRoom?.config.room_name || 'Phòng thi'
     const slotLabel =
       activeRoom?.active_slot !== null && activeRoom?.active_slot !== undefined
-        ? `Ngày ${Math.floor(activeRoom.active_slot / slotsPerDay) + 1} · Ca ${(activeRoom.active_slot % slotsPerDay) + 1}`
+        ? `Ngày ${Math.floor(activeRoom.active_slot / slotsPerDay) + 1}, Ca ${(activeRoom.active_slot % slotsPerDay) + 1}`
         : 'Sơ đồ chỗ ngồi'
     const boardTex = track(createBoardTexture(roomLabel, slotLabel))
     boardTex.anisotropy = st.renderer.capabilities.getMaxAnisotropy()
@@ -1017,13 +1017,13 @@ export function Classroom3DView({
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-ink-secondary font-mono tabular-nums">
           <span>{stats.total} chỗ ngồi</span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">/</span>
           <span>{stats.assigned} thí sinh đã xếp</span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">/</span>
           <span>{stats.empty} ghế trống</span>
           {stats.blocked > 0 && (
             <>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true">/</span>
               <span className="text-accent-focal">{stats.blocked} ghế khóa</span>
             </>
           )}
@@ -1046,7 +1046,7 @@ export function Classroom3DView({
           <span className="font-semibold">
             {loading ? 'Đang tải phòng...' : activeRoom?.config.room_name ?? 'Chưa có phòng thi'}
           </span>
-          <span className="text-slate-400">·</span>
+          <span className="text-slate-400">/</span>
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" />
             Đã xếp
@@ -1224,7 +1224,7 @@ export function Classroom3DView({
                   >
                     {activeRoom.available_slots.map((sid) => (
                       <option key={sid} value={sid}>
-                        Ngày {Math.floor(sid / slotsPerDay) + 1} · Ca {(sid % slotsPerDay) + 1}
+                        Ngày {Math.floor(sid / slotsPerDay) + 1}, Ca {(sid % slotsPerDay) + 1}
                       </option>
                     ))}
                   </select>

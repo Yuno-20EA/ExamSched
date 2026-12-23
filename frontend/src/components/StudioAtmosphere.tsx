@@ -157,14 +157,14 @@ export function StudioAtmosphere({ preset, brightness }: Props) {
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
       {/* Studio window ambient light shafts */}
       <div
-        className="absolute -top-1/3 left-[-10%] h-[140%] w-[60%] blur-3xl transition-all duration-500"
+        className="absolute -top-1/3 left-[-10%] h-[140%] w-[60%] blur-3xl transition-opacity duration-500"
         style={{
           transform: `rotate(${spec.angleDeg}deg)`,
           background: `linear-gradient(125deg, rgba(${spec.shaftColor}, ${shaftOpacity}) 0%, rgba(${spec.shaftColor}, 0.02) 60%, transparent 100%)`,
         }}
       />
       <div
-        className="absolute -top-1/4 right-[-8%] h-[110%] w-[45%] blur-3xl transition-all duration-500"
+        className="absolute -top-1/4 right-[-8%] h-[110%] w-[45%] blur-3xl transition-opacity duration-500"
         style={{
           background: `radial-gradient(circle at 70% 25%, rgba(${spec.secondaryGlow}, ${secondaryOpacity}) 0%, transparent 65%)`,
         }}

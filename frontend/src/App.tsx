@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   allocateRooms,
   assignInvigilators,
@@ -10,9 +10,14 @@ import {
   scheduleRun,
   uploadDatasetFiles,
 } from './api/client'
-import { AdminOtpModal } from './components/AdminOtpModal'
-import { Classroom3DView } from './components/Classroom3DView'
 import { ConflictGraphView } from './components/ConflictGraphView'
+
+const AdminOtpModal = lazy(() =>
+  import('./components/AdminOtpModal').then((m) => ({ default: m.AdminOtpModal })),
+)
+const Classroom3DView = lazy(() =>
+  import('./components/Classroom3DView').then((m) => ({ default: m.Classroom3DView })),
+)
 import { FlowDiagramBoard } from './components/FlowDiagramBoard'
 import { GuideDrawer } from './components/GuideDrawer'
 import { InvigilatorTable } from './components/InvigilatorTable'
@@ -549,8 +554,7 @@ export function App() {
               className="font-display font-bold tracking-tight text-ink-primary leading-[1.08]"
               style={{ fontSize: 'clamp(2.1rem, 3.9vw, 3.15rem)' }}
             >
-              Lập lịch thi thông minh.{' '}
-              <span className="italic font-normal text-accent-primary">Không còn trùng ca.</span>
+              Lập lịch thi thông minh. Không còn trùng ca.
             </h1>
 
             <p className="mx-auto max-w-2xl text-sm sm:text-base leading-relaxed text-ink-secondary">
@@ -666,14 +670,22 @@ export function App() {
             )}
 
             {publicTab === 'classroom3d' && (
-              <Classroom3DView
-                runId={run.run_id}
-                preset={preset}
-                isAdmin={false}
-                initialRoomId={focusRoomId}
-                highlightStudentCode={focusStudentCode}
-                slotsPerDay={3}
-              />
+              <Suspense
+                fallback={
+                  <div className="rounded-2xl border border-hairline bg-canvas-soft/75 p-6 text-xs text-ink-secondary">
+                    Đang tải sơ đồ phòng thi 3D...
+                  </div>
+                }
+              >
+                <Classroom3DView
+                  runId={run.run_id}
+                  preset={preset}
+                  isAdmin={false}
+                  initialRoomId={focusRoomId}
+                  highlightStudentCode={focusStudentCode}
+                  slotsPerDay={3}
+                />
+              </Suspense>
             )}
 
             {publicTab === 'diagrams' && (
@@ -886,14 +898,22 @@ export function App() {
 
             {activeAdminTab === 'rooms' && (
               <div className="space-y-6">
-                <Classroom3DView
-                  runId={run.run_id}
-                  preset={preset}
-                  isAdmin
-                  initialRoomId={focusRoomId}
-                  highlightStudentCode={focusStudentCode}
-                  slotsPerDay={3}
-                />
+                <Suspense
+                  fallback={
+                    <div className="rounded-2xl border border-hairline bg-canvas-soft/75 p-6 text-xs text-ink-secondary">
+                      Đang tải sơ đồ phòng thi 3D...
+                    </div>
+                  }
+                >
+                  <Classroom3DView
+                    runId={run.run_id}
+                    preset={preset}
+                    isAdmin
+                    initialRoomId={focusRoomId}
+                    highlightStudentCode={focusStudentCode}
+                    slotsPerDay={3}
+                  />
+                </Suspense>
                 <MinCutAlertPanel
                   roomAllocation={run.room_allocation}
                   onAllocateRooms={() => void handleAllocateRooms()}
@@ -929,15 +949,19 @@ export function App() {
         }}
       />
 
-      <AdminOtpModal
-        open={adminModalOpen}
-        onClose={() => setAdminModalOpen(false)}
-        onAuthenticated={(maskedEmail) => {
-          setAdminAuthenticated(true)
-          setAdminMaskedEmail(maskedEmail)
-          setActiveAdminTab('dashboard')
-        }}
-      />
+      {adminModalOpen && (
+        <Suspense fallback={null}>
+          <AdminOtpModal
+            open={adminModalOpen}
+            onClose={() => setAdminModalOpen(false)}
+            onAuthenticated={(maskedEmail) => {
+              setAdminAuthenticated(true)
+              setAdminMaskedEmail(maskedEmail)
+              setActiveAdminTab('dashboard')
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

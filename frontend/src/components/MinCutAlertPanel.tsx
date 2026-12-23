@@ -134,7 +134,7 @@ function MinCutCard({ diag }: { diag: MinCutDiagnosticSchema }) {
           <span className="font-mono tabular-nums">{diag.seat_deficit}</span> chỗ
         </div>
         <span className="font-mono text-xs text-ink-secondary tabular-nums">
-          Cần: {diag.total_demand} chỗ · Đáp ứng tối đa: {diag.max_flow_value} chỗ
+          Cần: {diag.total_demand} chỗ, đáp ứng tối đa: {diag.max_flow_value} chỗ
         </span>
       </div>
 
@@ -147,7 +147,7 @@ function MinCutCard({ diag }: { diag: MinCutDiagnosticSchema }) {
 
       <details className="rounded border border-accent-focal/35 bg-canvas p-3 text-xs text-ink-secondary">
         <summary className="cursor-pointer font-medium text-ink-primary select-none">
-          Xem chi tiết kỹ thuật (Phân tích lát cắt cực tiểu Min-Cut S*, T* — Edmonds-Karp · R7)
+          Xem chi tiết kỹ thuật (Phân tích lát cắt cực tiểu Min-Cut S*, T*, Edmonds-Karp R7)
         </summary>
         <div className="mt-3 space-y-2 border-t border-hairline pt-3">
           <div className="font-mono">

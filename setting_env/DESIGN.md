@@ -52,3 +52,11 @@ colors:
 - **Graph & Min-Cut Visualizer:**
   - Conflict edges: `#d4d4d4` normal, `#dc2626` active Kempe/conflict violation, `#bf4520` Min-Cut bottleneck edge.
   - Optimality Badge: Displays `LB`, `UB`, `Gap (%)`, and 3-tier conclusion status (`Exact`, `Certified Heuristic`, `Empirical`).
+
+## 5. Craft Floor & Anti-Slop Rules (`hallmark` + `taste-skill` + `impeccable`)
+Synced with `.agent/skills/{hallmark,taste-skill,impeccable}/SKILL.md` — binding on every UI edit:
+- **Tokens Only:** Every colour and `font-family` must resolve from `:root` theme tokens (`--canvas`, `--ink-*`, `--accent-*`, `--slot-0..7`); zero literal hex codes or hardcoded `font-family` outside the token block.
+- **Motion & Containment:** Never use `transition: all`; never animate `width`/`height`/`top`/`left` (use `transform` & `opacity` only); set `overflow-x: clip` on `html`/`body`; wrap animations in `prefers-reduced-motion: reduce`; instant `:focus-visible` outline on every control.
+- **Typography & Copy:** Plain Vietnamese copy, sentence case (no tracked uppercase eyebrows/labels, no middle-dot `·` meta strings, no arrows glued to links, no emoji icons — use clean single-color SVG icons). Keep display headings `overflow-wrap: break-word; min-width: 0`.
+- **Dashboard Discipline (`Operate` mode):** Start inside the task, pair every metric/answer with evidence, reconcile totals after filtering, zero card-inside-card nesting, zero decorative glow/status dots, and keep the container capped & centred on wide screens (1920px).
+- **Pre-Ship Verification Gates:** Run `sloplint.mjs --render` (Hallmark), `look.mjs` (Taste-Skill), and `impeccable` `audit`/`polish` at both desktop (`1280×800`) and mobile (`390×844`) viewports; confirm all 5 Studio Glass lighting presets maintain AA contrast.

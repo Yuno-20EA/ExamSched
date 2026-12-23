@@ -137,7 +137,7 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
         {/* Step 1: Connect Gmail (if SMTP not set) & send real OTP */}
         <div className="space-y-3 border-t border-hairline pt-4">
           <p className="text-xs font-semibold text-ink-primary">
-            Bước 1 · Gửi mã xác minh qua Gmail hoặc SMTP
+            Bước 1: Gửi mã xác minh qua Gmail hoặc SMTP
           </p>
 
           {!gmailToken ? (
@@ -184,7 +184,7 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
         {/* Step 2: Enter 6-digit OTP */}
         <form onSubmit={(e) => void handleVerify(e)} className="space-y-3 border-t border-hairline pt-4">
           <p className="text-xs font-semibold text-ink-primary">
-            Bước 2 · Nhập mã OTP 6 số nhận được trong hộp thư
+            Bước 2: Nhập mã OTP 6 số nhận được trong hộp thư
           </p>
           <div className="flex items-center gap-2.5">
             <input
@@ -207,7 +207,7 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
           </div>
           {channelUsed && (
             <p className="text-[11px] text-ink-muted">
-              Kênh gửi hiện tại: {channelUsed === 'gmail' ? 'Gmail' : 'SMTP máy chủ'} · Phiên mở khóa
+              Kênh gửi hiện tại: {channelUsed === 'gmail' ? 'Gmail' : 'SMTP máy chủ'}, phiên mở khóa
               tự khóa lại khi tải lại trang.
             </p>
           )}

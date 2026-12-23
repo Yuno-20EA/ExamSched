@@ -53,3 +53,11 @@
 
 ## Section 1.8 — AI Academic Integrity
 - Automatically log every major code-generation or formal-proof session to `docs/AI_USAGE_LOG.md` (date, scope, prompt summary, human verification/edits) for the final report appendix.
+
+## R10 — Code Leanliness & Optimization Gate (`shrink-anything`)
+- Before shipping major milestones, audit dead code, unused imports/dependencies, duplicated logic (especially parity between `server/` and `backend/`), and bundle size using `.agent/skills/shrink-anything/SKILL.md`.
+- Every cut must pass the full verification suite (`pytest` $\ge 85\%$ branch cov, `mypy --strict`, `ruff`, `tsc --noEmit`, `vite build`). Never delete/weaken tests to pass a cut.
+
+## R11 — Frontend Craft & Anti-Slop Gate (`hallmark` + `taste-skill` + `impeccable`)
+- All UI work follows `.agent/skills/hallmark/SKILL.md`, `.agent/skills/taste-skill/SKILL.md`, and `.agent/skills/impeccable/SKILL.md` (Mode: **Operate** for workspaces/dashboards, **Read** for docs/guides).
+- Enforce token-only colours/fonts at `:root`, `overflow-x: clip`, no `transition: all`, instant `:focus-visible`, `prefers-reduced-motion: reduce`, no eyebrows / tracked uppercase labels / middle-dot meta strings / emoji-as-icons / nested cards / decorative status dots, plain Vietnamese copy, and live desktop + mobile verification.

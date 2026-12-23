@@ -11,6 +11,15 @@ export default defineConfig({
   build: {
     outDir: path.resolve(__dirname, 'dist'),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom'],
+          three: ['three'],
+          firebase: ['firebase/app', 'firebase/auth'],
+        },
+      },
+    },
   },
   server: {
     host: '0.0.0.0',

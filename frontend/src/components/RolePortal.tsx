@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react'
 import { getExportUrl, lookupPersonal } from '../api/client'
 import type { PersonalLookupResponse } from '../types/api'
 
-export type UserRoleMode = 'admin' | 'lecturer' | 'student'
-
 interface Props {
   role: 'lecturer' | 'student'
   runId: string | null
@@ -156,7 +154,7 @@ export function RolePortal({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
             <div className="text-sm text-ink-secondary">
               Sinh viên <span className="font-mono font-semibold text-ink-primary">{result.query}</span>
-              {' · '}
+              {' / '}
               <span className="tabular-nums font-medium text-ink-primary">
                 {result.student_exams.length} môn thi
               </span>
@@ -202,7 +200,7 @@ export function RolePortal({
                       </td>
                       <td className="px-4 text-ink-primary">
                         {ex.slot_id !== null
-                          ? `Ngày ${ex.day} · Ca ${ex.slot_in_day ?? (ex.slot_id % 3) + 1}`
+                          ? `Ngày ${ex.day}, Ca ${ex.slot_in_day ?? (ex.slot_id % 3) + 1}`
                           : 'Chưa xếp ca'}
                       </td>
                       <td className="px-4 text-ink-primary">
@@ -222,7 +220,7 @@ export function RolePortal({
                               }
                               className="font-sans text-[11px] font-medium text-accent-primary hover:underline whitespace-nowrap"
                             >
-                              Xem 3D →
+                              Xem 3D
                             </button>
                           )}
                         </div>
@@ -242,7 +240,7 @@ export function RolePortal({
             <div className="text-sm text-ink-secondary">
               Giảng viên{' '}
               <span className="font-mono font-semibold text-ink-primary">{result.query}</span>
-              {' · '}
+              {' / '}
               <span className="tabular-nums font-medium text-ink-primary">
                 {filteredDuties.length} ca gác thi
                 {selectedDay !== 'all' ? ` trong Ngày ${selectedDay}` : ' (tổng cộng)'}
@@ -304,7 +302,7 @@ export function RolePortal({
                       className="h-11 transition-colors hover:bg-canvas-elevated/45"
                     >
                       <td className="px-4 text-ink-primary">
-                        Ngày {d.day} · Ca {d.slot_in_day ?? (d.slot_id % 3) + 1}
+                        Ngày {d.day}, Ca {d.slot_in_day ?? (d.slot_id % 3) + 1}
                       </td>
                       <td className="px-4 font-semibold text-accent-primary">
                         {d.time_window ?? `${d.duration_minutes ?? 90} phút`}
@@ -318,7 +316,7 @@ export function RolePortal({
                               onClick={() => onOpen3DRoom(d.room_id, null)}
                               className="font-sans text-[11px] font-medium text-accent-primary hover:underline whitespace-nowrap"
                             >
-                              Sơ đồ 3D →
+                              Sơ đồ 3D
                             </button>
                           )}
                         </div>

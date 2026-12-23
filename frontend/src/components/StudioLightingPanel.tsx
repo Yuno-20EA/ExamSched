@@ -20,7 +20,7 @@ export const STUDIO_PRESETS: PresetMeta[] = [
   {
     id: 'storm',
     label: 'Cơn mưa',
-    detail: 'Mưa nhẹ trên kính · Sắc lam trầm',
+    detail: 'Mưa nhẹ trên kính, sắc lam trầm',
     defaultBrightness: 36,
     areaClass: 'col-span-2',
   },
@@ -41,7 +41,7 @@ export const STUDIO_PRESETS: PresetMeta[] = [
   {
     id: 'night',
     label: 'Đêm khuya',
-    detail: 'Ánh trăng bạc · Đèn bàn ấm',
+    detail: 'Ánh trăng bạc, đèn bàn ấm',
     defaultBrightness: 22,
     areaClass: 'col-span-1',
   },
@@ -179,8 +179,8 @@ export function StudioLightingPanel({
               </span>
 
               <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 bg-accent-primary/20 transition-all duration-150"
-                style={{ height: `${brightness}%` }}
+                className="pointer-events-none absolute inset-0 origin-bottom bg-accent-primary/20 transition-transform duration-150"
+                style={{ transform: `scaleY(${brightness / 100})` }}
               />
 
               <div className="relative z-10 flex flex-col items-center gap-1 text-center">
