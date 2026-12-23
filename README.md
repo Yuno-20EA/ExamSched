@@ -1,4 +1,4 @@
-# ExamSched (Đề tài 20 — VJU-VNU)
+# ExamSched 
 
 Hệ thống Lập lịch thi, Phân phòng thi và Phân công Giám thị (**Exam Timetabling, Room Allocation & Invigilator Scheduling**) với lõi thuật toán tự cài đặt 100%, kiểm chứng Oracle/Exact, chứng minh hình thức Lean 4 (0 `sorry`), và giao diện phân tích đồ thị xung đột + Min-Cut.
 
