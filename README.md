@@ -181,5 +181,5 @@ ExamSched/
 ---
 
 <div align="center">
-  <sub>ExamSched · Dự án học phần Toán rời rạc — Trường Đại học Việt Nhật, ĐHQGHN (VJU–VNU)</sub>
+  <sub>ExamSched · Dự án học phần Toán rời rạc </sub>
 </div>
