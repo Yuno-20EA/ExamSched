@@ -70,7 +70,8 @@ export function StudioAtmosphere({ preset, brightness }: Props) {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const isStorm = preset === 'storm'
-    const count = isStorm ? 56 : 28
+    const isSunset = preset === 'sunset'
+    const count = isStorm ? 56 : isSunset ? 20 : 28
     const motes: Mote[] = []
     let width = 0
     let height = 0
@@ -95,11 +96,17 @@ export function StudioAtmosphere({ preset, brightness }: Props) {
         motes.push({
           x: rx * width,
           y: ry * height,
-          speedX: isStorm ? -0.55 - (i % 3) * 0.18 : (i % 2 === 0 ? 1 : -1) * (0.08 + (i % 4) * 0.03),
-          speedY: isStorm ? 4.2 + (i % 5) * 0.8 : -0.12 - (i % 3) * 0.04,
-          size: isStorm ? 0.9 : 1.1 + (i % 3) * 0.55,
+          speedX: isStorm
+            ? -0.55 - (i % 3) * 0.18
+            : (i % 2 === 0 ? 1 : -1) * (isSunset ? 0.05 + (i % 3) * 0.02 : 0.08 + (i % 4) * 0.03),
+          speedY: isStorm ? 4.2 + (i % 5) * 0.8 : isSunset ? -0.08 - (i % 3) * 0.03 : -0.12 - (i % 3) * 0.04,
+          size: isStorm ? 0.9 : isSunset ? 5 + (i % 4) * 4.5 : 1.1 + (i % 3) * 0.55,
           len: isStorm ? 12 + (i % 4) * 6 : 0,
-          alpha: isStorm ? 0.16 + (i % 4) * 0.05 : 0.14 + (i % 4) * 0.06,
+          alpha: isStorm
+            ? 0.16 + (i % 4) * 0.05
+            : isSunset
+              ? 0.12 + (i % 4) * 0.055
+              : 0.14 + (i % 4) * 0.06,
         })
       }
     }
@@ -115,10 +122,10 @@ export function StudioAtmosphere({ preset, brightness }: Props) {
         if (!reducedMotion) {
           m.x += m.speedX
           m.y += m.speedY
-          if (m.x < -20) m.x = width + 20
-          if (m.x > width + 20) m.x = -20
-          if (m.y < -20) m.y = height + 20
-          if (m.y > height + 20) m.y = -20
+          if (m.x < -30) m.x = width + 30
+          if (m.x > width + 30) m.x = -30
+          if (m.y < -30) m.y = height + 30
+          if (m.y > height + 30) m.y = -30
         }
 
         const effectiveAlpha = m.alpha * (0.35 + normBrightness * 0.65)
@@ -129,6 +136,15 @@ export function StudioAtmosphere({ preset, brightness }: Props) {
           ctx.moveTo(m.x, m.y)
           ctx.lineTo(m.x + m.speedX * 1.8, m.y + m.len)
           ctx.stroke()
+        } else if (isSunset) {
+          const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size)
+          grad.addColorStop(0, `rgba(${spec.particleRgb}, ${(effectiveAlpha * 1.15).toFixed(3)})`)
+          grad.addColorStop(0.45, `rgba(${spec.shaftColor}, ${(effectiveAlpha * 0.45).toFixed(3)})`)
+          grad.addColorStop(1, `rgba(${spec.shaftColor}, 0)`)
+          ctx.fillStyle = grad
+          ctx.beginPath()
+          ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2)
+          ctx.fill()
         } else {
           ctx.fillStyle = `rgba(${spec.particleRgb}, ${effectiveAlpha.toFixed(3)})`
           ctx.beginPath()

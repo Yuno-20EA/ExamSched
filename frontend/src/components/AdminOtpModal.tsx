@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react'
 import {
+  AlertTriangle,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  Mail,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
+import {
   getAdminAuthStatus,
   requestAdminOtpEmail,
   setAdminToken,
@@ -112,8 +121,12 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
       <div className="studio-glass w-full max-w-md rounded-2xl border border-hairline-strong bg-canvas-soft p-6 space-y-5 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <h2 id="admin-otp-title" className="font-display text-lg font-bold text-ink-primary">
-              Xác minh Quản trị viên
+            <h2
+              id="admin-otp-title"
+              className="flex items-center gap-2 font-display text-lg font-bold text-ink-primary"
+            >
+              <ShieldCheck className="h-5 w-5 shrink-0 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
+              <span>Xác minh Quản trị viên</span>
             </h2>
             <p className="text-xs leading-relaxed text-ink-secondary">
               Chế độ Quản trị được ẩn khỏi học sinh và giáo viên. Hệ thống chỉ gửi mã OTP 6 số tới
@@ -128,9 +141,9 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp xác minh"
-            className="studio-tile rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary hover:text-ink-primary"
+            className="studio-tile inline-flex items-center justify-center rounded-lg border border-hairline bg-canvas p-1.5 text-ink-secondary transition-colors hover:text-ink-primary"
           >
-            Đóng
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -156,8 +169,12 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
               <span>Đăng nhập với Google (cho phép gửi mã OTP)</span>
             </button>
           ) : (
-            <p className="text-xs text-accent-ok">
-              Đã sẵn sàng gửi qua Gmail: <span className="font-mono">{gmailEmail ?? 'Tài khoản Google'}</span>
+            <p className="flex items-center gap-1.5 text-xs text-accent-ok">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Đã sẵn sàng gửi qua Gmail:{' '}
+                <span className="font-mono">{gmailEmail ?? 'Tài khoản Google'}</span>
+              </span>
             </p>
           )}
 
@@ -165,13 +182,20 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
             type="button"
             disabled={!canSendOtp}
             onClick={() => void handleSendOtp()}
-            className="studio-tile h-10 w-full rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
+            className="studio-tile inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
           >
-            {cooldown > 0
-              ? `Gửi lại mã OTP sau ${cooldown}s`
-              : otpSent
-                ? 'Gửi lại mã OTP mới'
-                : 'Gửi mã OTP tới email Quản trị viên'}
+            {busy ? (
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>
+              {cooldown > 0
+                ? `Gửi lại mã OTP sau ${cooldown}s`
+                : otpSent
+                  ? 'Gửi lại mã OTP mới'
+                  : 'Gửi mã OTP tới email Quản trị viên'}
+            </span>
           </button>
 
           {!gmailToken && status?.smtp_configured && (
@@ -200,9 +224,14 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
             <button
               type="submit"
               disabled={busy || code.length !== 6}
-              className="studio-tile h-10 rounded-lg border border-accent-primary bg-accent-primary/15 px-4 text-xs font-semibold text-accent-primary hover:bg-accent-primary/25 disabled:opacity-45 whitespace-nowrap"
+              className="studio-tile inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-accent-primary bg-accent-primary/15 px-4 text-xs font-semibold text-accent-primary hover:bg-accent-primary/25 disabled:opacity-45 whitespace-nowrap shrink-0"
             >
-              {busy ? 'Đang kiểm tra...' : 'Mở khóa'}
+              {busy ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <KeyRound className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>{busy ? 'Đang kiểm tra...' : 'Mở khóa'}</span>
             </button>
           </div>
           {channelUsed && (
@@ -214,17 +243,19 @@ export function AdminOtpModal({ open, onClose, onAuthenticated }: Props) {
         </form>
 
         {notice && (
-          <div className="rounded-lg border border-accent-ok/40 bg-accent-ok/10 px-3 py-2 text-xs text-accent-ok">
-            {notice}
+          <div className="flex items-start gap-2 rounded-lg border border-accent-ok/40 bg-accent-ok/10 px-3 py-2 text-xs text-accent-ok">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{notice}</span>
           </div>
         )}
 
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-accent-focal/40 bg-accent-focal/10 px-3 py-2 text-xs text-accent-focal"
+            className="flex items-start gap-2 rounded-lg border border-accent-focal/40 bg-accent-focal/10 px-3 py-2 text-xs text-accent-focal"
           >
-            {error}
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
       </div>

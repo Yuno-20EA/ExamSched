@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertTriangle, Loader2, Search, UserCheck } from 'lucide-react'
 import type { InvigilatorResponse } from '../types/api'
 
 interface Props {
@@ -43,9 +44,14 @@ export function InvigilatorTable({
           type="button"
           disabled={!hasRooms || busy}
           onClick={onAssignInvigilators}
-          className="studio-tile h-10 rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="studio-tile inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
         >
-          Tự động chia lịch coi thi
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <UserCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <span>Tự động chia lịch coi thi</span>
         </button>
       </div>
 
@@ -57,9 +63,12 @@ export function InvigilatorTable({
       )}
 
       {invigilators && !invigilators.is_feasible && (
-        <div className="rounded-md border border-accent-focal/40 bg-accent-focal/10 p-4 text-sm text-accent-focal">
-          <strong>Chưa đủ giám thị hợp lệ:</strong> Số lượng giảng viên rảnh trong khung giờ hiện
-          tại chưa đáp ứng đủ số phòng thi cần người coi.
+        <div className="flex items-start gap-2.5 rounded-md border border-accent-focal/40 bg-accent-focal/10 p-4 text-sm text-accent-focal">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <strong>Chưa đủ giám thị hợp lệ:</strong> Số lượng giảng viên rảnh trong khung giờ hiện
+            tại chưa đáp ứng đủ số phòng thi cần người coi.
+          </div>
         </div>
       )}
 
@@ -83,13 +92,20 @@ export function InvigilatorTable({
                 </strong>
               </span>
             </div>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm mã giảng viên, phòng, môn..."
-              className="w-60 rounded-md border border-hairline-strong bg-canvas px-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
-            />
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm mã giảng viên, phòng, môn..."
+                className="w-60 rounded-md border border-hairline-strong bg-canvas pl-8 pr-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-6">

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Database, Minus, Network, Plus, RotateCcw } from 'lucide-react'
 import type { ConflictGraphNode, ConflictGraphPreview } from '../types/api'
 
 interface Props {
@@ -89,6 +90,7 @@ export function ConflictGraphView({
   if (!graph || graph.nodes.length === 0) {
     return (
       <div className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-8 text-center space-y-3">
+        <Network className="mx-auto h-7 w-7 text-ink-muted" strokeWidth={1.6} aria-hidden="true" />
         <h2 className="text-base font-semibold text-ink-primary">
           Chưa có bản đồ môn thi trùng lịch
         </h2>
@@ -102,9 +104,10 @@ export function ConflictGraphView({
               type="button"
               disabled={busy}
               onClick={onLoadQuickDemo}
-              className="studio-tile rounded-lg bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+              className="studio-tile inline-flex items-center gap-1.5 rounded-lg bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
             >
-              Dùng thử ngay với bộ 24 môn
+              <Database className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>Dùng thử ngay với bộ 24 môn</span>
             </button>
           </div>
         )}
@@ -136,9 +139,9 @@ export function ConflictGraphView({
               type="button"
               onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
               aria-label="Thu nhỏ bản đồ"
-              className="rounded px-2 py-0.5 text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary"
+              className="inline-flex items-center justify-center rounded p-1 text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary"
             >
-              −
+              <Minus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </button>
             <span className="min-w-[44px] text-center font-mono text-[11px] tabular-nums text-ink-primary">
               {Math.round(zoom * 100)}%
@@ -147,17 +150,18 @@ export function ConflictGraphView({
               type="button"
               onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
               aria-label="Phóng to bản đồ"
-              className="rounded px-2 py-0.5 text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary"
+              className="inline-flex items-center justify-center rounded p-1 text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary"
             >
-              +
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </button>
             {zoom !== 1 && (
               <button
                 type="button"
                 onClick={() => setZoom(1)}
-                className="ml-1 rounded px-2 py-0.5 text-[11px] text-accent-primary hover:underline"
+                className="ml-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-accent-primary hover:underline whitespace-nowrap"
               >
-                Đặt lại
+                <RotateCcw className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Đặt lại</span>
               </button>
             )}
           </div>

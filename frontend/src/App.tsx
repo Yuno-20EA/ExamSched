@@ -1,5 +1,18 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AlertTriangle,
+  Database,
+  FileUp,
+  HelpCircle,
+  Layers,
+  Loader2,
+  LogOut,
+  Play,
+  ShieldCheck,
+  Upload,
+  X,
+} from 'lucide-react'
+import {
   allocateRooms,
   assignInvigilators,
   createDemoRun,
@@ -10,6 +23,7 @@ import {
   scheduleRun,
   uploadDatasetFiles,
 } from './api/client'
+import { BrandLogo } from './components/BrandLogo'
 import { ConflictGraphView } from './components/ConflictGraphView'
 
 const AdminOtpModal = lazy(() =>
@@ -77,7 +91,7 @@ function getInitialPreset(): StudioPreset {
   } catch {
     // Ignore storage restriction
   }
-  return 'night'
+  return 'sunset'
 }
 
 function getInitialBrightness(preset: StudioPreset): number {
@@ -452,20 +466,21 @@ export function App() {
     <div className="relative min-h-screen bg-canvas text-ink-primary transition-colors duration-300">
       <StudioAtmosphere preset={preset} brightness={brightness} />
 
-      {/* Strict 3-Zone Top Bar — Logo doubles as silent 5-click Admin trigger */}
-      <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-6">
+      {/* Strict 3-Zone Top Bar with Centered Pill Navigation — Logo doubles as silent 5-click Admin trigger */}
+      <header className="sticky top-0 z-30 border-b border-hairline/70 bg-canvas/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6 sm:gap-8">
           <button
             type="button"
             onClick={handleLogoClick}
-            className="font-display text-lg font-bold tracking-tight text-ink-primary whitespace-nowrap shrink-0 select-none bg-transparent border-0 p-0 cursor-pointer"
+            aria-label="ExamSched"
+            className="whitespace-nowrap shrink-0 select-none bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/70 focus-visible:rounded-lg"
           >
-            ExamSched
+            <BrandLogo variant="full" size={30} />
           </button>
 
           <nav
             aria-label="Điều hướng chính"
-            className="flex h-full items-center gap-1 overflow-x-auto"
+            className="flex items-center gap-1 overflow-x-auto rounded-full border border-hairline bg-canvas-soft/80 p-1"
           >
             {adminAuthenticated
               ? ADMIN_TABS.map((tab) => {
@@ -478,10 +493,10 @@ export function App() {
                         setActiveAdminTab(tab.key)
                         scrollToSection('workspace')
                       }}
-                      className={`inline-flex h-full shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-sm font-medium transition-colors ${
+                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
                         active
-                          ? 'border-accent-primary text-accent-primary'
-                          : 'border-transparent text-ink-secondary hover:text-ink-primary'
+                          ? 'bg-ink-primary text-canvas'
+                          : 'text-ink-secondary hover:text-ink-primary'
                       }`}
                     >
                       {tab.label}
@@ -498,10 +513,10 @@ export function App() {
                         setPublicTab(tab.key)
                         scrollToSection('workspace')
                       }}
-                      className={`inline-flex h-full shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-sm font-medium transition-colors ${
+                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
                         active
-                          ? 'border-accent-primary text-accent-primary'
-                          : 'border-transparent text-ink-secondary hover:text-ink-primary'
+                          ? 'bg-ink-primary text-canvas'
+                          : 'text-ink-secondary hover:text-ink-primary'
                       }`}
                     >
                       {tab.label}
@@ -515,32 +530,42 @@ export function App() {
               type="button"
               onClick={() => setGuideOpen(true)}
               aria-expanded={guideOpen}
-              className="studio-tile inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-hairline-strong bg-canvas-soft/75 px-3.5 py-2 text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary"
+              className="studio-tile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline-strong bg-canvas-soft/75 px-4 py-1.5 text-xs sm:text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary"
             >
-              <svg
-                className="h-4 w-4 text-accent-primary"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+              <HelpCircle
+                className="h-3.5 w-3.5 shrink-0 text-accent-primary"
+                strokeWidth={1.8}
                 aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              Hướng dẫn sử dụng
+              />
+              <span>Hướng dẫn</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Studio Glass Hero Section (Compact for 1366x768, SINGLE Role Switcher) */}
-      <section id="top" className="relative z-20 border-b border-hairline">
-        <div className="mx-auto max-w-6xl space-y-5 px-6 pb-8 pt-3 lg:pb-10">
-          <div className="flex justify-end">
+      {/* Main Interactive Workspace */}
+      <main id="workspace" className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 pb-12 pt-5">
+        {/* Compact utility strip for non-lookup views & Admin mode */}
+        {(adminAuthenticated || publicTab !== 'lookup') && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {adminAuthenticated ? (
+              <div className="inline-flex flex-wrap items-center gap-3 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-4 py-1.5 text-xs text-ink-primary">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
+                  Phiên Quản trị đã xác thực ({adminMaskedEmail ?? 'Admin'})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleAdminLogout()}
+                  className="inline-flex items-center gap-1 font-semibold text-accent-focal hover:underline whitespace-nowrap"
+                >
+                  <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                  Đăng xuất &amp; Ẩn Quản trị
+                </button>
+              </div>
+            ) : (
+              <div />
+            )}
             <StudioLightingPanel
               preset={preset}
               brightness={brightness}
@@ -548,107 +573,24 @@ export function App() {
               onChangeBrightness={setBrightness}
             />
           </div>
-
-          <div className="mx-auto max-w-3xl space-y-4 text-center">
-            <h1
-              className="font-display font-bold tracking-tight text-ink-primary leading-[1.08]"
-              style={{ fontSize: 'clamp(2.1rem, 3.9vw, 3.15rem)' }}
-            >
-              Lập lịch thi thông minh. Không còn trùng ca.
-            </h1>
-
-            <p className="mx-auto max-w-2xl text-sm sm:text-base leading-relaxed text-ink-secondary">
-              Tra cứu lịch thi, xem sơ đồ chỗ ngồi lớp học 3D trực quan và theo dõi luồng tránh
-              trùng lịch dễ hiểu cho cả học sinh lẫn giáo viên coi thi.
-            </p>
-
-            {/* Single Public Role Switcher (NO visible Admin card!) */}
-            {!adminAuthenticated ? (
-              <div
-                role="group"
-                aria-label="Chọn đối tượng tra cứu"
-                className="mx-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-hairline bg-canvas-soft/75 p-1.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={publicRole === 'student'}
-                  onClick={() => {
-                    setPublicRole('student')
-                    setPublicTab('lookup')
-                    scrollToSection('workspace')
-                  }}
-                  className={`studio-tile rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap ${
-                    publicRole === 'student'
-                      ? 'bg-accent-primary text-accent-on-primary'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  Học sinh / Sinh viên
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={publicRole === 'lecturer'}
-                  onClick={() => {
-                    setPublicRole('lecturer')
-                    setPublicTab('lookup')
-                    scrollToSection('workspace')
-                  }}
-                  className={`studio-tile rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap ${
-                    publicRole === 'lecturer'
-                      ? 'bg-accent-primary text-accent-on-primary'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  Giáo viên coi thi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPublicTab('classroom3d')
-                    scrollToSection('workspace')
-                  }}
-                  className={`studio-tile rounded-lg px-4 py-2 text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    publicTab === 'classroom3d'
-                      ? 'border border-accent-primary/60 bg-accent-primary/15 text-accent-primary'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  Mở sơ đồ lớp 3D
-                </button>
-              </div>
-            ) : (
-              <div className="mx-auto inline-flex flex-wrap items-center justify-center gap-3 rounded-xl border border-accent-primary/40 bg-accent-primary/10 px-4 py-2 text-xs text-ink-primary">
-                <span>
-                  Phiên Quản trị đã xác thực ({adminMaskedEmail ?? 'Admin'})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleAdminLogout()}
-                  className="font-semibold text-accent-focal hover:underline whitespace-nowrap"
-                >
-                  Đăng xuất &amp; Ẩn Quản trị
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Main Interactive Workspace */}
-      <main id="workspace" className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 py-8">
+        )}
         {errorBanner && (
           <div
             role="alert"
             className="studio-glass flex items-center justify-between gap-4 rounded-2xl border border-accent-focal/40 bg-accent-focal/10 px-4 py-3 text-sm text-accent-focal"
           >
-            <span>
-              <strong>Lưu ý:</strong> {errorBanner}
+            <span className="inline-flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span>
+                <strong>Lưu ý:</strong> {errorBanner}
+              </span>
             </span>
             <button
               type="button"
               onClick={() => setErrorBanner(null)}
-              className="whitespace-nowrap font-medium underline"
+              className="inline-flex items-center gap-1 whitespace-nowrap font-medium hover:underline"
             >
+              <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               Đóng
             </button>
           </div>
@@ -660,12 +602,21 @@ export function App() {
             {publicTab === 'lookup' && (
               <RolePortal
                 role={publicRole}
+                onRoleChange={setPublicRole}
                 runId={run.run_id}
                 datasetName={run.dataset_name}
                 isMock={isMock}
                 onLoadQuickDemo={() => void handleLoadPublicRun()}
                 onOpen3DRoom={handleOpen3DRoom}
                 busy={busy}
+                lightingControl={
+                  <StudioLightingPanel
+                    preset={preset}
+                    brightness={brightness}
+                    onSelectPreset={handleSelectPreset}
+                    onChangeBrightness={setBrightness}
+                  />
+                }
               />
             )}
 
@@ -712,16 +663,18 @@ export function App() {
                     type="button"
                     disabled={busy}
                     onClick={() => void handleLoadDemo('small')}
-                    className="studio-tile h-9 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
+                    className="studio-tile inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
                   >
+                    <Layers className="h-3.5 w-3.5 shrink-0 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
                     Tạo mẫu 24 môn
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleLoadDemo('vju')}
-                    className="studio-tile h-9 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
+                    className="studio-tile inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
                   >
+                    <Database className="h-3.5 w-3.5 shrink-0 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
                     Tạo mẫu lớn 450 môn
                   </button>
                 </div>
@@ -748,6 +701,7 @@ export function App() {
                     </select>
 
                     <label className="studio-tile inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs text-ink-secondary hover:border-accent-primary hover:text-ink-primary">
+                      <FileUp className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
                       <span className="max-w-[160px] truncate font-medium text-ink-primary">
                         {primaryFile ? primaryFile.name : 'Chọn tệp chính...'}
                       </span>
@@ -760,6 +714,7 @@ export function App() {
 
                     {(uploadFormat === 'toronto' || uploadFormat === 'csv') && (
                       <label className="studio-tile inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs text-ink-secondary hover:border-accent-primary hover:text-ink-primary">
+                        <FileUp className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
                         <span className="max-w-[160px] truncate font-medium text-ink-primary">
                           {secondaryFile ? secondaryFile.name : 'Tệp phòng / .stu...'}
                         </span>
@@ -775,8 +730,9 @@ export function App() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleUpload()}
-                      className="studio-tile h-10 whitespace-nowrap rounded-lg border border-hairline-strong bg-canvas/80 px-3.5 text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary disabled:opacity-50"
+                      className="studio-tile inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline-strong bg-canvas/80 px-3.5 text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary disabled:opacity-50"
                     >
+                      <Upload className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       Tải tệp lên
                     </button>
                   </div>
@@ -825,8 +781,13 @@ export function App() {
                       type="button"
                       disabled={busy || isMock}
                       onClick={() => void handleRunSchedule()}
-                      className="studio-tile h-10 whitespace-nowrap rounded-lg bg-accent-primary px-4 text-sm font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
+                      className="studio-tile inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-primary px-4 text-sm font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
                     >
+                      {busy ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Play className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      )}
                       {busy ? 'Đang xếp lịch...' : 'Bắt đầu xếp lịch thi'}
                     </button>
                   </div>
@@ -836,9 +797,12 @@ export function App() {
               {run.coloring?.exceeded_max_slots && run.coloring.warning_message && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-2.5 text-xs text-accent-focal"
+                  className="flex items-start gap-2 rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-2.5 text-xs text-accent-focal"
                 >
-                  <strong>Cảnh báo giới hạn số ca:</strong> {run.coloring.warning_message}
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                  <span>
+                    <strong>Cảnh báo giới hạn số ca:</strong> {run.coloring.warning_message}
+                  </span>
                 </div>
               )}
             </section>
@@ -873,7 +837,7 @@ export function App() {
                   />
                 </div>
 
-                <FlowDiagramBoard runId={run.run_id} slotsPerDay={3} />
+                <FlowDiagramBoard runId={run.run_id} slotsPerDay={3} compact />
 
                 <ConflictGraphView
                   graph={graphPreview}
@@ -930,7 +894,12 @@ export function App() {
             )}
 
             {activeAdminTab === 'lookup' && (
-              <LookupPortal runId={run.run_id} datasetName={run.dataset_name} isMock={isMock} />
+              <LookupPortal
+                runId={run.run_id}
+                datasetName={run.dataset_name}
+                isMock={isMock}
+                onOpen3DRoom={handleOpen3DRoom}
+              />
             )}
           </>
         )}

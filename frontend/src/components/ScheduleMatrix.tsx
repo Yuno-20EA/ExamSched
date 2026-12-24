@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { AlertTriangle, Loader2, Lock, RefreshCw, Search } from 'lucide-react'
 import type { ColoringResponse, PerturbationResponse } from '../types/api'
 
 interface Props {
@@ -92,9 +93,12 @@ export function ScheduleMatrix({
       {coloring.exceeded_max_slots && coloring.warning_message && (
         <div
           role="alert"
-          className="studio-glass rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-3 text-sm text-accent-focal"
+          className="studio-glass flex items-start gap-2.5 rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-3 text-sm text-accent-focal"
         >
-          <strong>Cảnh báo giới hạn số ca:</strong> {coloring.warning_message}
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <strong>Cảnh báo giới hạn số ca:</strong> {coloring.warning_message}
+          </div>
         </div>
       )}
 
@@ -156,9 +160,14 @@ export function ScheduleMatrix({
               type="button"
               disabled={busy || !blockedSlotInput.trim()}
               onClick={() => void handleMppSubmit()}
-              className="rounded-md bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary transition-opacity hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-accent-primary px-4 py-2 text-xs font-semibold text-accent-on-primary transition-opacity hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
-              Dời lịch khẩn cấp
+              {busy ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>Dời lịch khẩn cấp</span>
             </button>
           </div>
         </div>
@@ -196,13 +205,20 @@ export function ScheduleMatrix({
               .
             </p>
           </div>
-          <input
-            type="search"
-            value={examSearch}
-            onChange={(e) => setExamSearch(e.target.value)}
-            placeholder="Tìm nhanh mã môn..."
-            className="w-52 rounded-md border border-hairline-strong bg-canvas px-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
-          />
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={examSearch}
+              onChange={(e) => setExamSearch(e.target.value)}
+              placeholder="Tìm nhanh mã môn..."
+              className="w-52 rounded-md border border-hairline-strong bg-canvas pl-8 pr-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
+            />
+          </div>
         </div>
 
         <div className="grid gap-3 md:grid-cols-3">
@@ -248,18 +264,11 @@ export function ScheduleMatrix({
                         }`}
                       >
                         {isLocked && (
-                          <svg
-                            viewBox="0 0 16 16"
-                            fill="currentColor"
+                          <Lock
                             className="h-3 w-3 shrink-0"
+                            strokeWidth={2}
                             aria-hidden="true"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
+                          />
                         )}
                         <span>{eid}</span>
                       </button>

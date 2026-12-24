@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  Focus,
+  Loader2,
+  Presentation,
+  Save,
+  X,
+} from 'lucide-react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -1033,9 +1045,10 @@ export function Classroom3DView({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-accent-focal/40 bg-accent-focal/10 px-4 py-3 text-xs text-accent-focal"
+          className="flex items-start gap-2 rounded-xl border border-accent-focal/40 bg-accent-focal/10 px-4 py-3 text-xs text-accent-focal"
         >
-          {error}
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -1075,9 +1088,10 @@ export function Classroom3DView({
               <button
                 type="button"
                 onClick={() => setSelectedSeat(null)}
-                className="text-slate-400 hover:text-white"
+                aria-label="Đóng chi tiết ghế"
+                className="inline-flex items-center justify-center rounded p-0.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
               >
-                Đóng
+                <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
             <div className="space-y-1 text-[11px]">
@@ -1179,9 +1193,14 @@ export function Classroom3DView({
           <button
             type="button"
             onClick={() => setDockOpen((v) => !v)}
-            className="rounded-t-lg border border-b-0 border-white/15 bg-[#0d1414]/90 px-3.5 py-1 text-[11px] font-medium text-slate-200 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 border-white/15 bg-[#0d1414]/90 px-3.5 py-1 text-[11px] font-medium text-slate-200 hover:text-white"
           >
-            {dockOpen ? '▾ Ẩn bảng điều khiển' : '▴ Mở tùy chỉnh bàn ghế & góc nhìn'}
+            {dockOpen ? (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>{dockOpen ? 'Ẩn bảng điều khiển' : 'Mở tùy chỉnh bàn ghế & góc nhìn'}</span>
           </button>
 
           <div className="w-full rounded-xl border border-white/15 bg-[#0d1414]/90 p-3 text-xs text-slate-100 shadow-2xl space-y-2.5">
@@ -1235,19 +1254,20 @@ export function Classroom3DView({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    ['overview', 'Toàn cảnh'],
-                    ['podium', 'Từ bục giảng'],
-                    ['top', 'Nhìn từ trên'],
-                    ['seat', 'Về ghế chọn'],
-                  ] as Array<[CameraPresetKey, string]>
-                ).map(([key, label]) => (
+                    ['overview', 'Toàn cảnh', Eye],
+                    ['podium', 'Từ bục giảng', Presentation],
+                    ['top', 'Nhìn từ trên', ArrowUp],
+                    ['seat', 'Về ghế chọn', Focus],
+                  ] as Array<[CameraPresetKey, string, typeof Eye]>
+                ).map(([key, label, Icon]) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => moveCamera(key)}
-                    className="h-8 rounded-md border border-white/15 bg-white/5 px-2.5 text-[11px] font-medium text-slate-200 hover:border-emerald-300 hover:text-emerald-200 whitespace-nowrap"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 text-[11px] font-medium text-slate-200 hover:border-emerald-300 hover:text-emerald-200 whitespace-nowrap"
                   >
-                    {label}
+                    <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -1298,9 +1318,14 @@ export function Classroom3DView({
                     type="button"
                     disabled={saving || !activeRoom}
                     onClick={() => void handleSaveLayout()}
-                    className="h-8 rounded-md bg-emerald-400 px-3 text-[11px] font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-50 whitespace-nowrap"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-400 px-3 text-[11px] font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-50 whitespace-nowrap"
                   >
-                    {saving ? 'Đang lưu...' : 'Lưu sơ đồ phòng'}
+                    {saving ? (
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>{saving ? 'Đang lưu...' : 'Lưu sơ đồ phòng'}</span>
                   </button>
                 ) : (
                   <span className="text-[11px] text-slate-400">

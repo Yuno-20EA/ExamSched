@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertTriangle, CheckCircle2, LayoutGrid, Loader2, Scissors, Search } from 'lucide-react'
 import type { MinCutDiagnosticSchema, RoomAllocationResponse } from '../types/api'
 
 interface Props {
@@ -43,9 +44,14 @@ export function MinCutAlertPanel({
           type="button"
           disabled={!hasColoring || busy}
           onClick={onAllocateRooms}
-          className="studio-tile h-10 rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="studio-tile inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
         >
-          Tự động chia phòng thi
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <LayoutGrid className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <span>Tự động chia phòng thi</span>
         </button>
       </div>
 
@@ -65,12 +71,15 @@ export function MinCutAlertPanel({
       )}
 
       {roomAllocation && roomAllocation.is_feasible && (
-        <div className="rounded-md border border-accent-ok/40 bg-accent-ok/10 p-4 text-sm text-accent-ok">
-          <strong>Đã chia đủ chỗ ngồi 100%:</strong> Toàn bộ{' '}
-          <span className="font-mono font-semibold tabular-nums">
-            {roomAllocation.allocations.reduce((s, a) => s + a.assigned_students, 0).toLocaleString()}
-          </span>{' '}
-          lượt sinh viên đều đã có phòng thi phù hợp, không có ca nào bị thiếu ghế.
+        <div className="flex items-start gap-2.5 rounded-md border border-accent-ok/40 bg-accent-ok/10 p-4 text-sm text-accent-ok">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <strong>Đã chia đủ chỗ ngồi 100%:</strong> Toàn bộ{' '}
+            <span className="font-mono font-semibold tabular-nums">
+              {roomAllocation.allocations.reduce((s, a) => s + a.assigned_students, 0).toLocaleString()}
+            </span>{' '}
+            lượt sinh viên đều đã có phòng thi phù hợp, không có ca nào bị thiếu ghế.
+          </div>
         </div>
       )}
 
@@ -80,13 +89,20 @@ export function MinCutAlertPanel({
             <h3 className="text-sm font-semibold text-ink-primary">
               Danh sách phân bổ phòng thi ({filteredAllocations.length.toLocaleString()} lượt)
             </h3>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Lọc theo mã môn, phòng hoặc ca..."
-              className="w-60 rounded-md border border-hairline-strong bg-canvas px-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
-            />
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Lọc theo mã môn, phòng hoặc ca..."
+                className="w-60 rounded-md border border-hairline-strong bg-canvas pl-8 pr-3 py-1.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent-primary focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="max-h-72 overflow-y-auto rounded-md border border-hairline bg-canvas">
@@ -129,9 +145,12 @@ function MinCutCard({ diag }: { diag: MinCutDiagnosticSchema }) {
   return (
     <div className="rounded-md border border-accent-focal/40 bg-accent-focal/10 p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-semibold text-accent-focal">
-          Cảnh báo thiếu chỗ ngồi ở Ca {diag.slot_id + 1}: Thiếu{' '}
-          <span className="font-mono tabular-nums">{diag.seat_deficit}</span> chỗ
+        <div className="flex items-center gap-2 text-sm font-semibold text-accent-focal">
+          <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>
+            Cảnh báo thiếu chỗ ngồi ở Ca {diag.slot_id + 1}: Thiếu{' '}
+            <span className="font-mono tabular-nums">{diag.seat_deficit}</span> chỗ
+          </span>
         </div>
         <span className="font-mono text-xs text-ink-secondary tabular-nums">
           Cần: {diag.total_demand} chỗ, đáp ứng tối đa: {diag.max_flow_value} chỗ
@@ -146,8 +165,9 @@ function MinCutCard({ diag }: { diag: MinCutDiagnosticSchema }) {
       </p>
 
       <details className="rounded border border-accent-focal/35 bg-canvas p-3 text-xs text-ink-secondary">
-        <summary className="cursor-pointer font-medium text-ink-primary select-none">
-          Xem chi tiết kỹ thuật (Phân tích lát cắt cực tiểu Min-Cut S*, T*, Edmonds-Karp R7)
+        <summary className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-ink-primary select-none">
+          <Scissors className="h-3.5 w-3.5 shrink-0 text-accent-focal" strokeWidth={1.75} aria-hidden="true" />
+          <span>Xem chi tiết kỹ thuật (Phân tích lát cắt cực tiểu Min-Cut S*, T*, Edmonds-Karp R7)</span>
         </summary>
         <div className="mt-3 space-y-2 border-t border-hairline pt-3">
           <div className="font-mono">

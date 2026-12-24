@@ -1,0 +1,38 @@
+<svg width="64" height="64" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .bg { fill: #f4f7f8; stroke: #cbd5e1; }
+    .cube { fill: #ffffff; stroke: #0f172a; }
+    .top { fill: #0f4c81; fill-opacity: 0.16; stroke: #0f4c81; }
+    .grid { stroke: #0f4c81; stroke-opacity: 0.85; }
+    .edge { stroke: #0f172a; stroke-opacity: 0.42; }
+    .spine { stroke: #0f172a; stroke-opacity: 0.25; }
+    .n0 { fill: #059669; }
+    .n1 { fill: #0284c7; }
+    .n2 { fill: #d97706; }
+    .node-ring { stroke: #ffffff; }
+    .arc { stroke: #0f4c81; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #131818; stroke: #364a46; }
+      .cube { fill: #192221; stroke: #e6efed; }
+      .top { fill: #7ce8ce; fill-opacity: 0.18; stroke: #7ce8ce; }
+      .grid { stroke: #7ce8ce; stroke-opacity: 0.82; }
+      .edge { stroke: #e6efed; stroke-opacity: 0.45; }
+      .spine { stroke: #e6efed; stroke-opacity: 0.28; }
+      .n0 { fill: #34d399; }
+      .n1 { fill: #38bdf8; }
+      .n2 { fill: #fbbf24; }
+      .node-ring { stroke: #192221; }
+      .arc { stroke: #7ce8ce; }
+    }
+  </style>
+  <rect class="bg" x="1" y="1" width="38" height="38" rx="10" stroke-width="1.2"/>
+  <path class="arc" d="M29.8 7.5A15 15 0 0 1 35 20a15 15 0 0 1-4.8 11" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="2.1 2.6" opacity="0.85"/>
+  <path class="cube" d="M19 7.2L30.2 13.7v12.6L19 32.8 7.8 26.3V13.7L19 7.2Z" stroke-width="1.5" stroke-linejoin="round"/>
+  <path class="top" d="M19 7.2L30.2 13.7 19 20.2 7.8 13.7 19 7.2Z" stroke-width="1.45" stroke-linejoin="round"/>
+  <path class="grid" d="M13.4 10.45l11.2 6.5M24.6 10.45l-11.2 6.5" stroke-width="1.2" stroke-linecap="round"/>
+  <path class="spine" d="M19 20.2v12.6" stroke-width="1.15" stroke-linecap="round"/>
+  <path class="edge" d="M13 20.8L19 27.3L25 21.1L13 20.8Z" stroke-width="1.35" stroke-linejoin="round"/>
+  <circle class="n0 node-ring" cx="13" cy="20.8" r="2.7" stroke-width="0.9"/>
+  <circle class="n1 node-ring" cx="25" cy="21.1" r="2.7" stroke-width="0.9"/>
+  <circle class="n2 node-ring" cx="19" cy="27.3" r="2.7" stroke-width="0.9"/>
+</svg>

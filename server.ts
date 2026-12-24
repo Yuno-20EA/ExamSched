@@ -387,6 +387,7 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
   return {
     run_id: record.runId,
     slots_per_day: slotsPerDay,
+    total_capacity: totalRoomCapacity,
     student_flows: studentFlows,
     invigilator_flows: invigilatorFlows.slice(0, 12),
     room_bottlenecks: roomBottlenecks.slice(0, 10),
@@ -1144,7 +1145,7 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares)
   } else if (fs.existsSync(distDir)) {
     app.use(express.static(distDir))
-    app.get('*', (_req: Request, res: Response) => {
+    app.use((_req: Request, res: Response) => {
       res.sendFile(path.resolve(distDir, 'index.html'))
     })
   }

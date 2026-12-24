@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { ArrowRight, BookOpen, Info, Lightbulb, X } from 'lucide-react'
 
 export type GuideTabKey = 'dashboard' | 'schedule' | 'rooms' | 'lookup'
 
@@ -74,29 +75,44 @@ export function GuideDrawer({ open, onClose, onNavigateTab }: Props) {
       />
       <aside className="studio-glass relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-canvas-soft/85 shadow-2xl">
         <div className="flex items-center justify-between border-b border-hairline px-6 py-4">
-          <div>
-            <h2 id="guide-drawer-title" className="text-base font-semibold text-ink-primary">
-              Hướng dẫn sử dụng nhanh
-            </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Dành cho cán bộ đào tạo, giảng viên và sinh viên
-            </p>
+          <div className="flex items-start gap-2.5">
+            <BookOpen
+              className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <div>
+              <h2 id="guide-drawer-title" className="text-base font-semibold text-ink-primary">
+                Hướng dẫn sử dụng nhanh
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Dành cho cán bộ đào tạo, giảng viên và sinh viên
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng hướng dẫn"
-            className="rounded-md border border-hairline px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-canvas-elevated hover:text-ink-primary whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-canvas-elevated hover:text-ink-primary whitespace-nowrap shrink-0"
           >
-            Đóng (Esc)
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Esc</span>
           </button>
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 text-sm leading-relaxed">
-          <div className="rounded-lg border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
-            Quy trình gồm <strong>4 bước từ trái sang phải</strong>. Khi bấm{' '}
-            <strong>Dùng thử bộ nhỏ</strong> hoặc <strong>Dùng thử bộ lớn</strong>, hệ thống sẽ
-            chạy mẫu cả 4 bước để bạn xem ngay kết quả mà không cần chuẩn bị tệp.
+          <div className="flex items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
+            <Info
+              className="mt-0.5 h-4 w-4 shrink-0 text-accent-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <div>
+              Quy trình gồm <strong>4 bước từ trái sang phải</strong>. Khi bấm{' '}
+              <strong>Dùng thử bộ nhỏ</strong> hoặc <strong>Dùng thử bộ lớn</strong>, hệ thống sẽ
+              chạy mẫu cả 4 bước để bạn xem ngay kết quả mà không cần chuẩn bị tệp.
+            </div>
           </div>
 
           <div className="space-y-4">
@@ -115,9 +131,10 @@ export function GuideDrawer({ open, onClose, onNavigateTab }: Props) {
                       onNavigateTab(item.tab)
                       onClose()
                     }}
-                    className="text-xs font-medium text-accent-primary hover:underline whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-accent-primary hover:underline whitespace-nowrap shrink-0"
                   >
-                    {item.actionLabel}
+                    <span>{item.actionLabel}</span>
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
                 <h3 className="text-sm font-semibold text-ink-primary">{item.title}</h3>
@@ -127,7 +144,14 @@ export function GuideDrawer({ open, onClose, onNavigateTab }: Props) {
           </div>
 
           <div className="space-y-3 border-t border-hairline pt-5">
-            <h3 className="text-sm font-semibold text-ink-primary">Mẹo thao tác thường dùng</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
+              <Lightbulb
+                className="h-4 w-4 shrink-0 text-accent-warn"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Mẹo thao tác thường dùng</span>
+            </h3>
             <ul className="space-y-2.5 text-xs text-ink-secondary">
               <li>
                 <strong className="text-ink-primary">Khóa cố định ca thi:</strong> Ở Bước 2, bấm

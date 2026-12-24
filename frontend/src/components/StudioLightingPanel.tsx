@@ -1,4 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  ChevronDown,
+  CloudLightning,
+  Moon,
+  Sun,
+  Sunrise,
+  Sunset,
+  X,
+} from 'lucide-react'
 import type { StudioPreset } from './StudioAtmosphere'
 
 export interface PresetMeta {
@@ -90,25 +99,20 @@ export function StudioLightingPanel({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Ánh sáng không gian — Mở bảng điều chỉnh ánh sáng"
-        className="studio-tile studio-glass inline-flex items-center gap-2.5 rounded-lg border border-hairline-strong bg-canvas-soft/80 px-3.5 py-2 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
+        className="studio-tile studio-glass inline-flex items-center gap-2 rounded-full border border-hairline-strong bg-canvas-soft/80 px-3.5 py-1.5 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
       >
         <PresetIcon id={preset} active />
         <span>Ánh sáng: {activeMeta.label}</span>
         <span className="font-mono text-[11px] tabular-nums text-accent-primary">
           {brightness}%
         </span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
+        <ChevronDown
           className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-200 ${
             open ? 'rotate-180' : ''
           }`}
+          strokeWidth={2}
           aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        />
       </button>
 
       {/* Floating Studio Glass Bento Popover */}
@@ -130,8 +134,9 @@ export function StudioLightingPanel({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="studio-tile rounded-lg border border-hairline bg-canvas/65 px-2.5 py-1 text-xs font-medium text-ink-secondary hover:text-ink-primary whitespace-nowrap"
+              className="studio-tile inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/65 px-2.5 py-1 text-xs font-medium text-ink-secondary hover:text-ink-primary whitespace-nowrap"
             >
+              <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               Đóng
             </button>
           </div>
@@ -184,17 +189,7 @@ export function StudioLightingPanel({
               />
 
               <div className="relative z-10 flex flex-col items-center gap-1 text-center">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-4 w-4 text-accent-primary"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                </svg>
+                <Sun className="h-4 w-4 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
                 <span className="text-[10px] font-medium text-ink-secondary leading-tight">
                   Độ sáng
                 </span>
@@ -219,39 +214,10 @@ export function StudioLightingPanel({
 
 function PresetIcon({ id, active }: { id: StudioPreset; active: boolean }) {
   const colorClass = active ? 'text-accent-primary' : 'text-ink-muted'
-  if (id === 'morning') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${colorClass}`} aria-hidden="true">
-        <path d="M12 10V3M5.6 12.6l-1.4-1.4M18.4 12.6l1.4-1.4M3 17h18M7 17a5 5 0 0 1 10 0" />
-      </svg>
-    )
-  }
-  if (id === 'storm') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${colorClass}`} aria-hidden="true">
-        <path d="M17.5 16a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7.2 6.8 3.5 3.5 0 0 0 6.5 14" />
-        <path d="M13 13l-2 4h3l-2 4" />
-      </svg>
-    )
-  }
-  if (id === 'afternoon') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${colorClass}`} aria-hidden="true">
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2" />
-      </svg>
-    )
-  }
-  if (id === 'sunset') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${colorClass}`} aria-hidden="true">
-        <path d="M12 10V4M4 16h16M7 16a5 5 0 0 1 10 0M8 20h8" />
-      </svg>
-    )
-  }
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${colorClass}`} aria-hidden="true">
-      <path d="M20 14.5A7.5 7.5 0 0 1 9.5 4a7.5 7.5 0 1 0 10.5 10.5Z" />
-    </svg>
-  )
+  const props = { className: `h-4 w-4 shrink-0 ${colorClass}`, strokeWidth: 1.75, 'aria-hidden': true as const }
+  if (id === 'morning') return <Sunrise {...props} />
+  if (id === 'storm') return <CloudLightning {...props} />
+  if (id === 'afternoon') return <Sun {...props} />
+  if (id === 'sunset') return <Sunset {...props} />
+  return <Moon {...props} />
 }
