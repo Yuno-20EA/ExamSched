@@ -1,8 +1,7 @@
 <div align="center">
   <img src="frontend/public/favicon.svg" alt="ExamSched Logo" width="84" height="84" />
   <h1>ExamSched</h1>
-  <p><strong>Hệ thống Lập lịch thi, Phân phòng 3D &amp; Tra cứu Lịch coi thi</strong></p>
-  <p>Đề tài 20 · Học phần Toán rời rạc · Trường Đại học Việt Nhật – ĐHQGHN (VJU–VNU)</p>
+  <p><strong>Hệ thống Lập lịch thi, Phân phòng 3D &amp; Tra cứu Lịch coi thi thông minh</strong></p>
 
   <p>
     <a href="#-tính-năng-nổi-bật">Tính năng</a> ·
