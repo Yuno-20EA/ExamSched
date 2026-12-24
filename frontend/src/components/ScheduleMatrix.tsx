@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Loader2, Lock, RefreshCw, Search } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Lock, RefreshCw, Search } from 'lucide-react'
 import type { ColoringResponse, PerturbationResponse } from '../types/api'
 
 interface Props {
@@ -286,58 +286,129 @@ export function ScheduleMatrix({
         </div>
       </div>
 
-      {/* Collapsible Technical Diagnostics (R6/R7, M4/M5) */}
-      <details className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-5 text-xs text-ink-secondary">
-        <summary className="cursor-pointer font-medium text-ink-primary select-none">
-          Xem chi tiết kỹ thuật (Cận dưới LB/UB, Khoảng cách Gap, Phạt Toronto &amp; Biểu đồ hội tụ
-          , R6/R7, M4/M5)
+      {/* Friendly Mathematical Verification Panel (M4/M5/M7) */}
+      <details className="group studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-5 text-xs text-ink-secondary">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 select-none">
+          <div className="space-y-0.5">
+            <span className="block text-sm font-semibold text-ink-primary">
+              Kiểm chứng chất lượng lịch thi &amp; chi tiết toán học
+            </span>
+            <span className="block text-xs text-ink-muted">
+              Xem khoảng cách tối ưu (LB/UB/gap), điểm phạt thi sát giờ Π(c) và quá trình tinh chỉnh lịch
+            </span>
+          </div>
+          <ChevronDown
+            className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 group-open:rotate-180"
+            strokeWidth={1.9}
+            aria-hidden="true"
+          />
         </summary>
+
         <div className="mt-4 space-y-4 border-t border-hairline pt-4">
-          <div className="grid grid-cols-2 gap-3 font-mono md:grid-cols-5">
-            <div className="rounded border border-hairline bg-canvas p-3">
-              <div className="text-ink-muted">Upper Bound (UB)</div>
-              <div className="mt-1 text-sm font-semibold tabular-nums text-ink-primary">
-                {coloring.num_slots_used}
+          {/* Plain-language mathematical conclusion */}
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 ${
+              coloring.is_proven_optimal
+                ? 'border-accent-ok/35 bg-accent-ok/10 text-accent-ok'
+                : 'border-accent-primary/35 bg-accent-primary/10 text-accent-primary'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2 text-xs font-semibold">
+              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>
+                {coloring.is_proven_optimal
+                  ? `Đạt số ca ít nhất có thể (${coloring.num_slots_used} ca) — đã chứng minh không thể rút gọn thêm.`
+                  : `Đang dùng ${coloring.num_slots_used} ca — cách mức tối thiểu lý thuyết ${(coloring.gap * 100).toFixed(1)}%.`}
+              </span>
+            </span>
+            <span className="font-mono text-[11px] opacity-90">
+              {coloring.is_proven_optimal ? 'UB = LB' : 'LB ≤ χ(G) ≤ UB'}
+            </span>
+          </div>
+
+          {/* 5 Clean Math + Plain-Vietnamese Cards */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <div className="rounded-xl border border-hairline bg-canvas/85 p-3.5 space-y-1">
+              <div className="text-[11px] font-medium text-ink-secondary">Số ca đang dùng</div>
+              <div className="font-mono text-lg font-bold tabular-nums text-ink-primary">
+                {coloring.num_slots_used} <span className="text-xs font-normal text-ink-muted">ca</span>
+              </div>
+              <div className="text-[11px] text-ink-muted">Cận trên: UB = {coloring.num_slots_used}</div>
+            </div>
+
+            <div className="rounded-xl border border-hairline bg-canvas/85 p-3.5 space-y-1">
+              <div className="text-[11px] font-medium text-ink-secondary">Mức tối thiểu bắt buộc</div>
+              <div className="font-mono text-lg font-bold tabular-nums text-ink-primary">
+                {coloring.clique_lower_bound}
+                <span className="mx-1 text-sm font-normal text-ink-muted">/</span>
+                {coloring.fractional_lower_bound ?? '—'}
+              </div>
+              <div className="font-mono text-[11px] text-ink-muted">
+                LB: ω(G) / ⌈χ_f(G)⌉
               </div>
             </div>
-            <div className="rounded border border-hairline bg-canvas p-3">
-              <div className="text-ink-muted">Lower Bound ω(G) / ⌈χ_f⌉</div>
-              <div className="mt-1 text-sm font-semibold tabular-nums text-ink-primary">
-                {coloring.clique_lower_bound} / {coloring.fractional_lower_bound ?? '—'}
-              </div>
-            </div>
-            <div className="rounded border border-hairline bg-canvas p-3">
-              <div className="text-ink-muted">Gap (UB − LB) / UB</div>
-              <div className="mt-1 text-sm font-semibold tabular-nums text-ink-primary">
+
+            <div className="rounded-xl border border-hairline bg-canvas/85 p-3.5 space-y-1">
+              <div className="text-[11px] font-medium text-ink-secondary">Khoảng cách tối ưu</div>
+              <div className="font-mono text-lg font-bold tabular-nums text-ink-primary">
                 {(coloring.gap * 100).toFixed(1)}%
               </div>
-            </div>
-            <div className="rounded border border-hairline bg-canvas p-3">
-              <div className="text-ink-muted">Phạt Toronto Π(c)</div>
-              <div className="mt-1 text-sm font-semibold tabular-nums text-ink-primary">
-                {coloring.toronto_penalty.toFixed(3)}
+              <div className="font-mono text-[11px] text-ink-muted" title="(UB − LB) / max(10⁻⁹, |LB|)">
+                (UB − LB) / |LB|
               </div>
             </div>
-            <div className="rounded border border-hairline bg-canvas p-3">
-              <div className="text-ink-muted">Phân loại M5</div>
-              <div className="mt-1 text-sm font-semibold text-accent-primary">{technicalTier}</div>
+
+            <div className="rounded-xl border border-hairline bg-canvas/85 p-3.5 space-y-1">
+              <div className="text-[11px] font-medium text-ink-secondary">Điểm phạt thi sát giờ</div>
+              <div className="font-mono text-lg font-bold tabular-nums text-ink-primary">
+                {coloring.toronto_penalty.toFixed(3)}
+              </div>
+              <div className="text-[11px] text-ink-muted">
+                Π(c) — càng thấp càng tốt
+              </div>
+            </div>
+
+            <div className="col-span-2 rounded-xl border border-hairline bg-canvas/85 p-3.5 space-y-1 lg:col-span-1">
+              <div className="text-[11px] font-medium text-ink-secondary">Mức độ kiểm chứng</div>
+              <div className="text-sm font-bold leading-snug text-accent-primary">
+                {friendlyQuality}
+              </div>
+              <div className="font-mono text-[11px] text-ink-muted">{technicalTier}</div>
             </div>
           </div>
 
+          {/* Upgraded Friendly Convergence Chart */}
           {coloring.convergence_history.length > 1 && (
-            <div className="rounded border border-hairline bg-canvas p-4">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-ink-primary">
-                  Đồ thị Hội tụ Simulated Annealing (Chuỗi Kempe)
-                </span>
-                <span className="font-mono text-ink-muted tabular-nums">
-                  Xung đột ca kề: {coloring.consecutive_conflicts}, Thời gian:{' '}
-                  {coloring.solve_time_ms.toFixed(1)} ms
-                </span>
+            <div className="rounded-xl border border-hairline bg-canvas/85 p-4 space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="text-sm font-semibold text-ink-primary">
+                    Quá trình giảm điểm phạt thi sát giờ
+                  </div>
+                  <div className="text-[11px] text-ink-secondary">
+                    Thuật toán tinh chỉnh (Simulated Annealing + Chuỗi Kempe) hoán đổi các cặp môn để sinh viên không bị thi dồn dập.
+                  </div>
+                </div>
+                <div className="font-mono text-[11px] tabular-nums text-ink-muted">
+                  Thi sát nhau: <strong className="text-ink-primary">{coloring.consecutive_conflicts} lượt</strong> · Thời gian:{' '}
+                  <strong className="text-ink-primary">{coloring.solve_time_ms.toFixed(1)} ms</strong>
+                </div>
               </div>
               <ConvergenceChart points={coloring.convergence_history} />
             </div>
           )}
+
+          {/* Compact Mathematical Formula Reference */}
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-t border-hairline pt-3 text-[11px] text-ink-muted">
+            <span>
+              <strong className="font-medium text-ink-secondary">Định lý kẹp:</strong>{' '}
+              <span className="font-mono">ω(G) ≤ χ_f(G) ≤ χ(G) ≤ UB</span>
+            </span>
+            <span>
+              <strong className="font-medium text-ink-secondary">Hàm phạt Toronto:</strong>{' '}
+              <span className="font-mono">Π(c) = (1/N_S) · Σ w_uv · 2^(5−δ)</span> (với 1 ≤ δ ≤ 5 ca cách nhau)
+            </span>
+          </div>
         </div>
       </details>
     </div>
@@ -346,27 +417,184 @@ export function ScheduleMatrix({
 
 function ConvergenceChart({ points }: { points: Array<[number, number]> }) {
   const maxIter = Math.max(1, ...points.map((p) => p[0]))
+  const startVal = points[0]?.[1] ?? 0
+  const endVal = points[points.length - 1]?.[1] ?? 0
   const maxVal = Math.max(1e-6, ...points.map((p) => p[1]))
   const minVal = Math.min(...points.map((p) => p[1]))
   const span = Math.max(1e-6, maxVal - minVal)
+  const dropPct = startVal > 0 ? Math.max(0, ((startVal - endVal) / startVal) * 100) : 0
 
-  const coords = points
-    .map(([it, val]) => {
-      const x = 16 + (it / maxIter) * 568
-      const y = 110 - ((val - minVal) / span) * 90
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    .join(' ')
+  const padLeft = 48
+  const padRight = 24
+  const padTop = 20
+  const padBottom = 26
+  const plotW = 600 - padLeft - padRight
+  const plotH = 148 - padTop - padBottom
+
+  const mapped = points.map(([it, val]) => ({
+    x: padLeft + (it / maxIter) * plotW,
+    y: padTop + (1 - (val - minVal) / span) * plotH,
+    val,
+  }))
+
+  const lineCoords = mapped.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const areaPath =
+    mapped.length > 0
+      ? `M ${mapped[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} ` +
+        mapped.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
+        ` L ${mapped[mapped.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+      : ''
+
+  const first = mapped[0]
+  const last = mapped[mapped.length - 1]
+  const midVal = (maxVal + minVal) / 2
 
   return (
-    <svg viewBox="0 0 600 130" className="mt-2 h-32 w-full rounded border border-hairline bg-canvas-soft">
-      <polyline fill="none" stroke="rgb(var(--accent-primary))" strokeWidth="2" points={coords} />
-      <text x="16" y="16" fontSize="10" className="font-mono fill-ink-muted">
-        Max Π={maxVal.toFixed(2)}
-      </text>
-      <text x="490" y="122" fontSize="10" className="font-mono fill-ink-muted">
-        Min Π={minVal.toFixed(2)}
-      </text>
-    </svg>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+        <span className="text-ink-secondary">
+          Bắt đầu:{' '}
+          <strong className="font-mono tabular-nums text-ink-primary">
+            Π = {startVal.toFixed(2)}
+          </strong>
+        </span>
+        <span className="text-ink-secondary">
+          Kết thúc:{' '}
+          <strong className="font-mono tabular-nums text-ink-primary">
+            Π = {endVal.toFixed(2)}
+          </strong>
+        </span>
+        {dropPct > 0.05 && (
+          <span className="font-semibold tabular-nums text-accent-ok">
+            Đã giảm {dropPct.toFixed(1)}% điểm phạt
+          </span>
+        )}
+      </div>
+
+      <svg
+        viewBox="0 0 600 148"
+        className="h-36 w-full rounded-lg border border-hairline bg-canvas-soft"
+        role="img"
+        aria-label={`Biểu đồ điểm phạt giảm từ ${startVal.toFixed(2)} xuống ${endVal.toFixed(2)}`}
+      >
+        {/* Subtle horizontal reference grid lines */}
+        {[0, 0.5, 1].map((t) => {
+          const gy = padTop + t * plotH
+          return (
+            <line
+              key={t}
+              x1={padLeft}
+              y1={gy}
+              x2={600 - padRight}
+              y2={gy}
+              stroke="rgb(var(--hairline))"
+              strokeDasharray="3 4"
+              strokeWidth="1"
+            />
+          )
+        })}
+
+        {/* Y-axis numeric labels */}
+        <text
+          x={padLeft - 8}
+          y={padTop + 4}
+          textAnchor="end"
+          fontSize="10"
+          fill="rgb(var(--ink-muted))"
+          fontFamily="var(--font-sans)"
+        >
+          {maxVal.toFixed(1)}
+        </text>
+        <text
+          x={padLeft - 8}
+          y={padTop + plotH / 2 + 4}
+          textAnchor="end"
+          fontSize="10"
+          fill="rgb(var(--ink-muted))"
+          fontFamily="var(--font-sans)"
+        >
+          {midVal.toFixed(1)}
+        </text>
+        <text
+          x={padLeft - 8}
+          y={padTop + plotH + 4}
+          textAnchor="end"
+          fontSize="10"
+          fill="rgb(var(--ink-muted))"
+          fontFamily="var(--font-sans)"
+        >
+          {minVal.toFixed(1)}
+        </text>
+
+        {/* Soft area fill under curve */}
+        {areaPath && (
+          <path d={areaPath} fill="rgb(var(--accent-primary))" fillOpacity="0.12" />
+        )}
+
+        {/* Trend line */}
+        <polyline
+          fill="none"
+          stroke="rgb(var(--accent-primary))"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          points={lineCoords}
+        />
+
+        {/* Start & End markers */}
+        {first && (
+          <circle
+            cx={first.x}
+            cy={first.y}
+            r="4"
+            fill="rgb(var(--canvas-soft))"
+            stroke="rgb(var(--accent-primary))"
+            strokeWidth="2"
+          />
+        )}
+        {last && (
+          <circle
+            cx={last.x}
+            cy={last.y}
+            r="4.5"
+            fill="rgb(var(--accent-ok))"
+            stroke="rgb(var(--canvas-soft))"
+            strokeWidth="1.5"
+          />
+        )}
+
+        {/* X-axis plain labels */}
+        <text
+          x={padLeft}
+          y={139}
+          textAnchor="start"
+          fontSize="10"
+          fill="rgb(var(--ink-muted))"
+          fontFamily="var(--font-sans)"
+        >
+          Lúc bắt đầu
+        </text>
+        <text
+          x={padLeft + plotW / 2}
+          y={139}
+          textAnchor="middle"
+          fontSize="10"
+          fill="rgb(var(--ink-muted))"
+          fontFamily="var(--font-sans)"
+        >
+          Số lượt tối ưu →
+        </text>
+        <text
+          x={600 - padRight}
+          y={139}
+          textAnchor="end"
+          fontSize="10"
+          fill="rgb(var(--ink-muted))"
+          fontFamily="var(--font-sans)"
+        >
+          Kết thúc
+        </text>
+      </svg>
+    </div>
   )
 }

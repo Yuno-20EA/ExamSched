@@ -1,7 +1,9 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
+  ChevronDown,
   Eye,
   HelpCircle,
   Loader2,
@@ -61,6 +63,138 @@ const TEACHER_TABS: Array<{ key: TeacherTabKey; label: string }> = [
   { key: 'rooms', label: 'Phòng 3D & Xuất' },
   { key: 'settings', label: 'Cài đặt' },
 ]
+
+const ALGORITHM_OPTIONS: Array<{
+  value: ColoringAlgorithm
+  label: string
+  mathName: string
+  description: string
+}> = [
+  {
+    value: 'sa_kempe',
+    label: 'Tốt nhất (Khuyên dùng)',
+    mathName: 'SA + Chuỗi Kempe',
+    description: 'Giảm tối đa sinh viên phải thi sát giờ',
+  },
+  {
+    value: 'dsatur',
+    label: 'Nhanh & cân bằng',
+    mathName: 'DSATUR',
+    description: 'Ưu tiên xếp trước môn trùng nhiều nhất',
+  },
+  {
+    value: 'welsh_powell',
+    label: 'Đơn giản & nhanh',
+    mathName: 'Welsh–Powell',
+    description: 'Xếp lần lượt theo số lượng môn trùng',
+  },
+  {
+    value: 'exact_bnb',
+    label: 'Chính xác tuyệt đối',
+    mathName: 'Branch & Bound',
+    description: 'Chứng minh tối ưu cho bộ dữ liệu nhỏ',
+  },
+]
+
+function AlgorithmPicker({
+  value,
+  onChange,
+}: {
+  value: ColoringAlgorithm
+  onChange: (next: ColoringAlgorithm) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const activeOption = ALGORITHM_OPTIONS.find((o) => o.value === value) ?? ALGORITHM_OPTIONS[0]
+
+  useEffect(() => {
+    if (!open) return
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline-strong bg-canvas px-3 text-xs text-ink-primary transition-colors hover:border-accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/70"
+      >
+        <span className="font-semibold">{activeOption.label}</span>
+        <span className="hidden text-[11px] text-ink-muted sm:inline">
+          ({activeOption.mathName})
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          strokeWidth={1.9}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label="Chọn cách xếp ca thi"
+          className="absolute left-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-hairline-strong bg-canvas-elevated p-1.5 shadow-2xl"
+        >
+          {ALGORITHM_OPTIONS.map((opt) => {
+            const selected = opt.value === value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => {
+                  onChange(opt.value)
+                  setOpen(false)
+                }}
+                className={`flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                  selected
+                    ? 'bg-accent-primary/15 text-ink-primary'
+                    : 'text-ink-primary hover:bg-canvas-soft/80'
+                }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold">{opt.label}</span>
+                    <span className="font-mono text-[10.5px] text-ink-muted">
+                      {opt.mathName}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-ink-secondary">{opt.description}</p>
+                </div>
+                {selected && (
+                  <Check
+                    className="mt-0.5 h-4 w-4 shrink-0 text-accent-primary"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 const PRESET_DEFAULT_BRIGHTNESS: Record<StudioPreset, number> = {
   morning: 78,
@@ -664,21 +798,12 @@ export function App() {
 
             {teacherTab === 'conflicts' && (
               <div className="space-y-6">
-                <div className="studio-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-canvas-soft/75 px-5 py-3.5">
+                <div className="studio-glass relative z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-canvas-soft/75 px-5 py-3.5">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
-                    <label className="inline-flex items-center gap-2 text-ink-secondary">
+                    <div className="inline-flex items-center gap-2 text-ink-secondary">
                       <span>Cách xếp ca</span>
-                      <select
-                        value={algorithm}
-                        onChange={(e) => setAlgorithm(e.target.value as ColoringAlgorithm)}
-                        className="h-8 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink-primary"
-                      >
-                        <option value="sa_kempe">Tối ưu nhất (SA-Kempe)</option>
-                        <option value="dsatur">Nhanh &amp; cân bằng (DSATUR)</option>
-                        <option value="welsh_powell">Cơ bản (Welsh-Powell)</option>
-                        <option value="exact_bnb">Chính xác tuyệt đối (nhỏ)</option>
-                      </select>
-                    </label>
+                      <AlgorithmPicker value={algorithm} onChange={setAlgorithm} />
+                    </div>
                     <label className="inline-flex items-center gap-2 text-ink-secondary">
                       <span>Số ca tối đa</span>
                       <input
