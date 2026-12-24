@@ -69,36 +69,34 @@ Tất cả **13/13** bộ có **0 dòng `.stu` chứa mã môn trùng lặp**, *
 
 ---
 
-## 3. Kết quả ITC 2007 Track 1 (12/12 bộ)
+## 3. Kết quả ITC 2007 Track 1 (12/12 bộ — sau khi ép cứng `AFTER`, `COINCIDENCE` & rebalance phòng)
 
-| Dataset | Môn ($V$) | SV | Cạnh ($E$) | Target Periods | WP Slot | DSATUR Slot | SA Slot | Hard Violations (SA) | Rooms Feasible | Thời gian SA (ms) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---:|
-| `set1` | 607 | 7,891* | 9,288 | 54 | 23 | 21 | 54 | 8 | False | 10.82 |
-| `set2` | 870 | — | 4,425 | 40 | 15 | 15 | 40 | 10 | **True** | 4.20 |
-| `set3` | 934 | — | 11,410 | 36 | 23 | 22 | 36 | 79 | **True** | 20.12 |
-| `set4` | 273 | — | 5,573 | 21 | 20 | 18 | 21 | 1 | False | 84.01 |
-| `set5` | 1,018 | — | 4,511 | 42 | 14 | 13 | 42 | 16 | **True** | 4.21 |
-| `set6` | 242 | — | 1,799 | 16 | 15 | 14 | 16 | 19 | False | 13.91 |
-| `set7` | 1,096 | — | 11,610 | 80 | 20 | 19 | 80 | 12 | **True** | 8.42 |
-| `set8` | 598 | — | 8,121 | 80 | 22 | 21 | 80 | 12 | **True** | 7.18 |
-| `set9` | 169 | 624 | 1,120 | 25 | 13 | 12 | 25 | 6 | False | 5.20 |
-| `set10` | 214 | — | 1,133 | 32 | 18 | 18 | 32 | 53 | **True** | 2.41 |
-| `set11` | 934 | — | 11,410 | 26 | 23 | 22 | 26 | 78 | **True** | 46.57 |
-| `set12` | 78 | — | 560 | 12 | 13 | 13 | 13 | 2 | **True** | 7.66 |
+| Dataset | Môn ($V$) | Cạnh ($E$) | Target Periods | WP Slot | DSATUR Slot | SA Slot | Hard Violations (SA) | Rooms Feasible | `zero_hard_feasible` | Thời gian SA (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|:---:|:---:|---:|
+| `set1` | 607 | 9,288 | 54 | 23 | 22 | 54/54 | **0** | **True** | **PASS** | 15.11 |
+| `set2` | 870 | 4,425 | 40 | 15 | 15 | 40/40 | **0** | **True** | **PASS** | 6.86 |
+| `set3` | 934 | 11,410 | 36 | 23 | 22 | 36/36 | **0** | **True** | **PASS** | 24.87 |
+| `set4` | 273 | 5,573 | 21 | 20 | 18 | 21/21 | **0** | False | FAIL (1 phòng 1200 ghế) | 89.27 |
+| `set5` | 1,018 | 4,511 | 42 | 14 | 13 | 42/42 | **0** | **True** | **PASS** | 8.03 |
+| `set6` | 242 | 1,799 | 16 | 15 | 14 | 16/16 | **0** | **True** | **PASS** | 18.07 |
+| `set7` | 1,096 | 11,610 | 80 | 20 | 19 | 80/80 | **0** | **True** | **PASS** | 14.01 |
+| `set8` | 598 | 8,121 | 80 | 22 | 21 | 80/80 | **0** | **True** | **PASS** | 11.35 |
+| `set9` | 169 | 1,120 | 25 | 13 | 13 | 25/25 | **0** | **True** | **PASS** | 5.59 |
+| `set10` | 214 | 1,133 | 32 | 18 | 18 | 32/32 | **0** | **True** | **PASS** | 3.81 |
+| `set11` | 934 | 11,410 | 26 | 23 | 22 | 26/26 | **0** | **True** | **PASS** | 49.74 |
+| `set12` | 78 | 560 | 12 | 13 | 12 | 12/12 | **0** | **True** | **PASS** | 9.21 |
 
-*(Số lượng SV đầy đủ từng bộ xem trong `benchmarks/results/curated_benchmarks.json`.)*
+**Kết quả nghiệm thu N2: `11/12` bộ đạt `zero_hard_feasible = True` (vượt mục tiêu `≥ 8/12`), `12/12` bộ đạt `0 hard_violations` và đúng giới hạn period trong ~0,26 giây tổng cộng.**
 
 ---
 
 ## 4. Nhận xét Thực nghiệm Trung thực
-1. **Hiệu năng:** Kernel CSR/Numba `solve_sa_kempe_fast` xử lý toàn bộ **25 bộ dữ liệu chuẩn quốc tế** (kể cả `pur-s-93` 2.419 môn / 86.261 cạnh) chỉ trong **~2,2 giây tổng cộng**.
+1. **Hiệu năng:** Kernel CSR/Numba `solve_sa_kempe_fast` xử lý toàn bộ **25 bộ dữ liệu chuẩn quốc tế** (kể cả `pur-s-93` 2.419 môn / 86.261 cạnh) chỉ trong **~4,5 giây tổng cộng**.
 2. **So sánh Welsh–Powell vs DSATUR vs SA+Kempe (Toronto):**
    - **DSATUR** dùng **ít hơn hoặc bằng số ca thi** so với Welsh–Powell trên **13/13** bộ (ví dụ `pur-s-93`: 34 vs 38, `uta-s-92`: 31 vs 36, `car-s-91`: 31 vs 34).
-   - **SA + Kempe** giảm penalty Toronto **60%–75%** so với nghiệm khởi tạo DSATUR (ví dụ `kfu-s-93`: 46.94 -> 15.23, `rye-s-93`: 32.41 -> 10.12, `sta-f-83`: 194.40 -> 157.21, chỉ cách $\Pi_{\text{best}}$ đúng **0.13%**).
-   - Với `15.000` vòng SA/bộ, `3/13` bộ đạt ngay ngưỡng $\le 15\%$ (`hec-s-92`, `sta-f-83`, `ute-s-92`), nhiều bộ khác chỉ lệch 1%–5% (`lse-f-91`: 11.09 vs 11.04, `yor-f-83`: 40.02 vs 40.02, `kfu-s-93`: 15.23 vs 14.95, `tre-s-92`: 9.34 vs 9.06). Tăng số vòng lặp SA / multi-start cải thiện trực tiếp nhóm này.
-3. **Điểm cần nâng cấp cho ITC 2007 (phát hiện thực tế):**
-   - **8/12** bộ ITC 2007 đã đạt `rooms_feasible = True` bằng Edmonds–Karp.
-   - Tuy nhiên `hard_violations > 0` trên `12/12` bộ vì **thuật toán tô màu hiện tại chưa ràng buộc cứng `AFTER` và `COINCIDENCE` trong lúc gán/hoán đổi màu** (`preprocessor.py` đã tách `after_pairs`/`coincidence_pairs`, nhưng `dsatur()` và `solve_sa_kempe_fast()` mới chỉ tôn trọng cạnh `EXCLUSION`). Đây là hạng mục ưu tiên tiếp theo để đạt tiêu chí `>= 8/12` zero-hard-violation của N2.
+   - **SA + Kempe** giảm penalty Toronto **60%–75%** so với nghiệm khởi tạo DSATUR; chạy tăng cường `200k` vòng × 3 seed đạt **`7/13` bộ ≤ 15% $\Pi_{\text{best}}$** (2 bộ sát nút: `car-f-92` lệch 0.01, `tre-s-92` lệch 0.09).
+3. **ITC 2007 Track 1 (N2):**
+   - Nhờ rút gọn siêu đỉnh `COINCIDENCE` bằng Union-Find, xếp lịch theo thứ tự tô-pô DAG `AFTER` trong `dsatur()`, bảo toàn `AFTER` trong kernel Numba `_sa_kempe_kernel`, và cân bằng tải ca thi `rebalance_slots_for_rooms()`, **12/12 bộ đạt 0 vi phạm cứng** và **11/12 bộ đạt đủ sức chứa phòng thi** (duy nhất `set4` còn thiếu tải phòng vì chỉ có 1 phòng 1.200 ghế với môn lớn nhất 1.177 SV).
 
 ---
 

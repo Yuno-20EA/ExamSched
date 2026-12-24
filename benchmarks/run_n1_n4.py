@@ -13,7 +13,11 @@ from typing import Any
 
 from benchmarks.generator import generate_random_instance, generate_vju_synthetic
 from core.coloring import bron_kerbosch_pivot, dsatur
-from core.constraints import count_hard_constraint_violations, preprocess_instance
+from core.constraints import (
+    count_hard_constraint_violations,
+    preprocess_instance,
+    rebalance_slots_for_rooms,
+)
 from core.exact import compute_fractional_chromatic_bound, solve_ilp_coloring
 from core.fast_ext import solve_sa_kempe_fast
 from core.models import ConflictGraph, ProblemInstance
@@ -95,23 +99,34 @@ def run_n2_itc2007(
             results.append({"dataset": fname, "status": "missing_files"})
             continue
 
-        inst = parse_itc2007_file(fpath, name=f"itc2007_set{idx}", seed=seed)
+        inst = parse_itc2007_file(
+            fpath, name=f"itc2007_set{idx}", seed=seed, allow_zero_duration=True
+        )
         model = preprocess_instance(inst)
-        init = dsatur(model.graph, preassigned=model.preassigned)
+        init = dsatur(
+            model.graph,
+            preassigned=model.preassigned,
+            after_pairs=model.after_pairs or None,
+            coincidence_pairs=model.coincidence_pairs or None,
+        )
         sa_res = solve_sa_kempe_fast(
             model.graph,
             init,
-            num_slots=inst.num_slots,
+            num_slots=max(inst.num_slots, max(init) + 1),
             fixed_nodes=model.fixed_nodes,
             seed=seed,
             max_iterations=sa_iters,
             same_day_forbidden=model.same_day_forbidden or None,
             slots_per_day=inst.slots_per_day,
+            after_pairs=model.after_pairs or None,
+            coincidence_pairs=model.coincidence_pairs or None,
         )
-        colors = [sa_res.assignment[eid] for eid in model.graph.exam_ids]
+        raw_colors = [sa_res.assignment[eid] for eid in model.graph.exam_ids]
+        colors = rebalance_slots_for_rooms(inst, model, raw_colors)
+        assignment = {eid: colors[i] for i, eid in enumerate(model.graph.exam_ids)}
         hard_v = count_hard_constraint_violations(model, colors, slots_per_day=inst.slots_per_day)
         room_res = allocate_rooms_for_instance(
-            inst, sa_res.assignment, separate_counts=model.separate_room_counts or None
+            inst, assignment, separate_counts=model.separate_room_counts or None
         )
         results.append(
             {

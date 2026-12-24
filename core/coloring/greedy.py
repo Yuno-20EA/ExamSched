@@ -72,16 +72,104 @@ def welsh_powell(
     return colors
 
 
+def _contract_coincidence(
+    graph: ConflictGraph,
+    preassigned: dict[int, int] | None,
+    after_pairs: Sequence[tuple[int, int]] | None,
+    coincidence_pairs: Sequence[tuple[int, int]] | None,
+) -> tuple[ConflictGraph, list[int], dict[int, int], list[tuple[int, int]]]:
+    """Contract COINCIDENCE pairs into supernodes so equal-slot holds by construction."""
+    n = graph.num_vertices
+    parent = list(range(n))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    if coincidence_pairs:
+        for a, b in coincidence_pairs:
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                if ra < rb:
+                    parent[rb] = ra
+                else:
+                    parent[ra] = rb
+
+    roots = sorted({find(i) for i in range(n)})
+    root_to_s = {r: s for s, r in enumerate(roots)}
+    node_to_s = [root_to_s[find(i)] for i in range(n)]
+    m = len(roots)
+    s_adj: list[dict[int, int]] = [{} for _ in range(m)]
+    for u in range(n):
+        su = node_to_s[u]
+        for v, w in graph.adj[u].items():
+            if u < v:
+                sv = node_to_s[v]
+                if su == sv:
+                    raise ValueError(
+                        f"COINCIDENCE conflicts with hard edge between "
+                        f"{graph.exam_ids[u]} and {graph.exam_ids[v]}"
+                    )
+                s_adj[su][sv] = s_adj[su].get(sv, 0) + w
+                s_adj[sv][su] = s_adj[sv].get(su, 0) + w
+
+    s_ids = [f"S{s}" for s in range(m)]
+    s_graph = ConflictGraph(
+        exam_ids=s_ids,
+        id_to_idx={sid: idx for idx, sid in enumerate(s_ids)},
+        adj=s_adj,
+        total_students=graph.total_students,
+    )
+
+    s_pre: dict[int, int] = {}
+    if preassigned:
+        for u, slot in preassigned.items():
+            su = node_to_s[u]
+            if su in s_pre and s_pre[su] != slot:
+                raise ValueError(f"Conflicting preassigned slots inside COINCIDENCE group {su}")
+            s_pre[su] = slot
+
+    s_after: list[tuple[int, int]] = []
+    if after_pairs:
+        seen: set[tuple[int, int]] = set()
+        for a, b in after_pairs:
+            sa, sb = node_to_s[a], node_to_s[b]
+            if sa != sb and (sa, sb) not in seen:
+                seen.add((sa, sb))
+                s_after.append((sa, sb))
+
+    return s_graph, node_to_s, s_pre, s_after
+
+
 def dsatur(
     graph: ConflictGraph,
     preassigned: dict[int, int] | None = None,
+    *,
+    after_pairs: Sequence[tuple[int, int]] | None = None,
+    coincidence_pairs: Sequence[tuple[int, int]] | None = None,
 ) -> list[int]:
-    """DSATUR coloring with preassignment constraint propagation (T1, F2)."""
+    """DSATUR coloring with F2 preassignment, COINCIDENCE contraction, and AFTER DAG (T1, F2)."""
+    if coincidence_pairs:
+        s_graph, node_to_s, s_pre, s_after = _contract_coincidence(
+            graph, preassigned, after_pairs, coincidence_pairs
+        )
+        s_colors = dsatur(s_graph, preassigned=s_pre, after_pairs=s_after)
+        return [s_colors[node_to_s[i]] for i in range(graph.num_vertices)]
+
     colors = validate_preassigned(graph, preassigned)
     n = graph.num_vertices
     neighbor_colors: list[set[int]] = [set() for _ in range(n)]
     uncolored_deg: list[int] = [graph.degree(v) for v in range(n)]
     uncolored: set[int] = {v for v in range(n) if colors[v] == -1}
+
+    preds: list[set[int]] = [set() for _ in range(n)]
+    if after_pairs:
+        for a, b in after_pairs:
+            # a AFTER b means color[a] > color[b]
+            if a != b:
+                preds[a].add(b)
 
     # Propagate preassigned slots into uncolored neighbors' saturation sets.
     for u in range(n):
@@ -93,11 +181,24 @@ def dsatur(
                     uncolored_deg[nb] -= 1
 
     while uncolored:
+        if after_pairs:
+            ready = [v for v in uncolored if all(p not in uncolored for p in preds[v])]
+            pool = ready if ready else list(uncolored)
+        else:
+            pool = list(uncolored)
         chosen = max(
-            uncolored,
+            pool,
             key=lambda v: (len(neighbor_colors[v]), uncolored_deg[v], -v),
         )
-        slot = _smallest_available_slot(neighbor_colors[chosen])
+        used = neighbor_colors[chosen]
+        min_slot = 0
+        if preds[chosen]:
+            colored_preds = [colors[p] for p in preds[chosen] if colors[p] != -1]
+            if colored_preds:
+                min_slot = max(colored_preds) + 1
+        slot = min_slot
+        while slot in used:
+            slot += 1
         colors[chosen] = slot
         uncolored.remove(chosen)
         for nb in graph.adj[chosen]:

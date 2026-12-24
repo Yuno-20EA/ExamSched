@@ -151,3 +151,88 @@ def count_hard_constraint_violations(
         if colors[idx_a] != colors[idx_b]:
             violations += 1
     return violations
+
+
+def rebalance_slots_for_rooms(
+    instance: ProblemInstance,
+    model: PreprocessedModel,
+    colors: Sequence[int],
+) -> list[int]:
+    """Move exams from overloaded slots to feasible slots with room capacity headroom."""
+    res = list(colors)
+    if not instance.rooms or instance.num_slots <= 0:
+        return res
+
+    g = model.graph
+    n = g.num_vertices
+    total_cap = sum(r.capacity for r in instance.rooms)
+    num_slots = instance.num_slots
+    exam_sizes = [e.student_count for e in instance.exams]
+
+    # Build coincidence components so moves keep COINCIDENCE invariant intact.
+    parent = list(range(n))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in model.coincidence_pairs:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    comps: dict[int, list[int]] = {}
+    for i in range(n):
+        comps.setdefault(find(i), []).append(i)
+
+    slot_load = [0] * max(num_slots, max(res, default=0) + 1)
+    for i, s in enumerate(res):
+        if 0 <= s < len(slot_load):
+            slot_load[s] += exam_sizes[i]
+
+    preds: list[list[int]] = [[] for _ in range(n)]
+    succs: list[list[int]] = [[] for _ in range(n)]
+    for a, b in model.after_pairs:
+        preds[a].append(b)
+        succs[b].append(a)
+
+    for _ in range(4):
+        moved_any = False
+        for members in sorted(comps.values(), key=lambda m: -sum(exam_sizes[i] for i in m)):
+            if any(i in model.fixed_nodes for i in members):
+                continue
+            cur_s = res[members[0]]
+            comp_size = sum(exam_sizes[i] for i in members)
+            if cur_s < num_slots and slot_load[cur_s] <= total_cap:
+                continue
+            member_set = set(members)
+            forbidden: set[int] = set()
+            min_s = 0
+            max_s = num_slots - 1
+            for u in members:
+                for nb in g.adj[u]:
+                    if nb not in member_set:
+                        forbidden.add(res[nb])
+                for p in preds[u]:
+                    if p not in member_set and res[p] + 1 > min_s:
+                        min_s = res[p] + 1
+                for sc in succs[u]:
+                    if sc not in member_set and res[sc] - 1 < max_s:
+                        max_s = res[sc] - 1
+            candidates = [
+                s
+                for s in range(min_s, max_s + 1)
+                if s != cur_s and s not in forbidden and slot_load[s] + comp_size <= total_cap
+            ]
+            if not candidates:
+                continue
+            best_s = min(candidates, key=lambda s: (slot_load[s], s))
+            slot_load[cur_s] -= comp_size
+            slot_load[best_s] += comp_size
+            for u in members:
+                res[u] = best_s
+            moved_any = True
+        if not moved_any:
+            break
+    return res

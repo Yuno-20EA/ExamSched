@@ -10,6 +10,7 @@ import numba
 import numpy as np
 from numpy.typing import NDArray
 
+from core.coloring.greedy import _contract_coincidence
 from core.metaheuristic.kempe import (
     compute_toronto_penalty,
     count_consecutive_conflicts,
@@ -41,6 +42,10 @@ def _sa_kempe_kernel(
     weights: NDArray[np.int32],
     sd_indptr: NDArray[np.int32],
     sd_indices: NDArray[np.int32],
+    af_pred_indptr: NDArray[np.int32],
+    af_pred_indices: NDArray[np.int32],
+    af_succ_indptr: NDArray[np.int32],
+    af_succ_indices: NDArray[np.int32],
     init_colors: NDArray[np.int32],
     mutable_nodes: NDArray[np.int32],
     fixed_mask: NDArray[np.uint8],
@@ -147,6 +152,38 @@ def _sa_kempe_kernel(
                 if aborted:
                     break
 
+        # Check ITC AFTER precedence constraints: a AFTER b requires color[a] > color[b].
+        if not aborted and (len(af_pred_indptr) > 1 or len(af_succ_indptr) > 1):
+            for ci in range(c_len):
+                u_node = chain[ci]
+                new_u = color_b if colors[u_node] == color_a else color_a
+                if len(af_pred_indptr) > 1:
+                    for pe in range(af_pred_indptr[u_node], af_pred_indptr[u_node + 1]):
+                        pred = af_pred_indices[pe]
+                        p_col = (
+                            (color_b if colors[pred] == color_a else color_a)
+                            if in_chain_stamp[pred] == stamp
+                            else colors[pred]
+                        )
+                        if new_u <= p_col:
+                            aborted = True
+                            break
+                if aborted:
+                    break
+                if len(af_succ_indptr) > 1:
+                    for se in range(af_succ_indptr[u_node], af_succ_indptr[u_node + 1]):
+                        succ = af_succ_indices[se]
+                        s_col = (
+                            (color_b if colors[succ] == color_a else color_a)
+                            if in_chain_stamp[succ] == stamp
+                            else colors[succ]
+                        )
+                        if s_col <= new_u:
+                            aborted = True
+                            break
+                if aborted:
+                    break
+
         if not aborted:
             delta_raw = 0.0
             for ci in range(c_len):
@@ -235,6 +272,8 @@ def solve_sa_kempe_fast(
     reheat_patience: int = 1000,
     same_day_forbidden: dict[int, frozenset[int]] | None = None,
     slots_per_day: int = 3,
+    after_pairs: Sequence[tuple[int, int]] | None = None,
+    coincidence_pairs: Sequence[tuple[int, int]] | None = None,
 ) -> ColoringResult:
     """Run Numba-accelerated CSR Kempe-Chain Simulated Annealing (R8)."""
     t0 = time.perf_counter()
@@ -251,6 +290,67 @@ def solve_sa_kempe_fast(
             solve_time_ms=0.0,
             gap=0.0,
             convergence_history=[(0, 0.0)],
+        )
+
+    if coincidence_pairs:
+        s_graph, node_to_s, s_pre, s_after = _contract_coincidence(
+            graph,
+            {fn: initial_colors[fn] for fn in fixed_nodes},
+            after_pairs,
+            coincidence_pairs,
+        )
+        m = s_graph.num_vertices
+        s_init = [0] * m
+        for i in range(n):
+            s_init[node_to_s[i]] = initial_colors[i]
+        s_sd: dict[int, set[int]] = {}
+        if same_day_forbidden:
+            for u, vs in same_day_forbidden.items():
+                su = node_to_s[u]
+                for v in vs:
+                    sv = node_to_s[v]
+                    if su != sv:
+                        s_sd.setdefault(su, set()).add(sv)
+        s_sd_frozen = {k: frozenset(v) for k, v in s_sd.items()} if s_sd else None
+        s_res = solve_sa_kempe_fast(
+            s_graph,
+            s_init,
+            num_slots=num_slots,
+            fixed_nodes=frozenset(s_pre.keys()),
+            clique_lower_bound=clique_lower_bound,
+            fractional_lower_bound=fractional_lower_bound,
+            seed=seed,
+            max_iterations=max_iterations,
+            initial_temp=initial_temp,
+            min_temp=min_temp,
+            cooling_rate=cooling_rate,
+            reheat_patience=reheat_patience,
+            same_day_forbidden=s_sd_frozen,
+            slots_per_day=slots_per_day,
+            after_pairs=s_after or None,
+        )
+        expanded = [s_res.assignment[s_graph.exam_ids[node_to_s[i]]] for i in range(n)]
+        final_penalty = compute_toronto_penalty(graph, expanded)
+        consecutive = count_consecutive_conflicts(graph, expanded)
+        slots_used = len(set(expanded))
+        effective_lb = max(clique_lower_bound, fractional_lower_bound or 0)
+        is_optimal = effective_lb > 0 and slots_used == effective_lb
+        gap = (
+            0.0
+            if is_optimal or effective_lb == 0
+            else max(0.0, (slots_used - effective_lb) / max(1e-9, float(slots_used)))
+        )
+        return ColoringResult(
+            num_slots_used=slots_used,
+            assignment={graph.exam_ids[i]: expanded[i] for i in range(n)},
+            clique_lower_bound=clique_lower_bound,
+            fractional_lower_bound=fractional_lower_bound,
+            is_proven_optimal=is_optimal,
+            toronto_penalty=final_penalty,
+            consecutive_conflicts=consecutive,
+            solve_time_ms=(time.perf_counter() - t0) * 1000.0,
+            gap=gap,
+            convergence_history=s_res.convergence_history,
         )
 
     indptr, indices, weights = graph_to_csr_arrays(graph)
@@ -276,6 +376,31 @@ def solve_sa_kempe_fast(
         sd_indptr = np.zeros(1, dtype=np.int32)
         sd_indices = np.zeros(0, dtype=np.int32)
 
+    if after_pairs:
+        pred_map: list[list[int]] = [[] for _ in range(n)]
+        succ_map: list[list[int]] = [[] for _ in range(n)]
+        for a, b in after_pairs:
+            if a != b:
+                pred_map[a].append(b)
+                succ_map[b].append(a)
+        ap_indptr, ap_idx = [0], []
+        for u in range(n):
+            ap_idx.extend(sorted(set(pred_map[u])))
+            ap_indptr.append(len(ap_idx))
+        as_indptr, as_idx = [0], []
+        for u in range(n):
+            as_idx.extend(sorted(set(succ_map[u])))
+            as_indptr.append(len(as_idx))
+        af_pred_indptr = np.asarray(ap_indptr, dtype=np.int32)
+        af_pred_indices = np.asarray(ap_idx, dtype=np.int32)
+        af_succ_indptr = np.asarray(as_indptr, dtype=np.int32)
+        af_succ_indices = np.asarray(as_idx, dtype=np.int32)
+    else:
+        af_pred_indptr = np.zeros(1, dtype=np.int32)
+        af_pred_indices = np.zeros(0, dtype=np.int32)
+        af_succ_indptr = np.zeros(1, dtype=np.int32)
+        af_succ_indices = np.zeros(0, dtype=np.int32)
+
     if len(mutable_nodes) == 0 or slot_pool_size < 2 or max_iterations <= 0:
         best_colors_list = list(initial_colors)
         history = [(0, round(compute_toronto_penalty(graph, best_colors_list), 6))]
@@ -287,6 +412,10 @@ def solve_sa_kempe_fast(
             weights=weights,
             sd_indptr=sd_indptr,
             sd_indices=sd_indices,
+            af_pred_indptr=af_pred_indptr,
+            af_pred_indices=af_pred_indices,
+            af_succ_indptr=af_succ_indptr,
+            af_succ_indices=af_succ_indices,
             init_colors=init_arr,
             mutable_nodes=mutable_nodes,
             fixed_mask=fixed_mask,

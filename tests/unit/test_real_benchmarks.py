@@ -31,13 +31,40 @@ def test_real_toronto_version_i_all_13_parse_and_color() -> None:
 
 
 @pytest.mark.skipif(not (RAW_ITC / "set9.exam").is_file(), reason="ITC 2007 not downloaded")
-def test_real_itc2007_all_12_parse_properly() -> None:
+def test_real_itc2007_all_12_parse_and_meet_n2_target() -> None:
+    from core.constraints import (
+        count_hard_constraint_violations,
+        preprocess_instance,
+        rebalance_slots_for_rooms,
+    )
+    from core.network_flow import allocate_rooms_for_instance
+
+    feasible_count = 0
     for idx in range(1, 13):
         fp = RAW_ITC / f"set{idx}.exam"
         inst = parse_itc2007_file(fp, name=f"set{idx}", allow_zero_duration=True)
+        model = preprocess_instance(inst)
         assert len(inst.exams) > 0
         assert len(inst.rooms) > 0
         assert inst.num_slots > 0
+        colors = dsatur(
+            model.graph,
+            preassigned=model.preassigned,
+            after_pairs=model.after_pairs or None,
+            coincidence_pairs=model.coincidence_pairs or None,
+        )
+        colors = rebalance_slots_for_rooms(inst, model, colors)
+        assert (
+            count_hard_constraint_violations(model, colors, slots_per_day=inst.slots_per_day) == 0
+        )
+        assert max(colors) < inst.num_slots
+        assignment = {eid: colors[i] for i, eid in enumerate(model.graph.exam_ids)}
+        room_res = allocate_rooms_for_instance(
+            inst, assignment, separate_counts=model.separate_room_counts or None
+        )
+        if room_res.is_feasible:
+            feasible_count += 1
+    assert feasible_count >= 8
 
 
 def test_itc2007_exam_coincidence_and_zero_duration_flag() -> None:

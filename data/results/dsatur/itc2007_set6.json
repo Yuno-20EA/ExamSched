@@ -1,7 +1,7 @@
 {
   "dataset": "set6",
   "slots": 14,
-  "penalty": 14.84,
-  "hard_violations": 17,
-  "time_ms": 2.68
+  "penalty": 14.768,
+  "hard_violations": 0,
+  "time_ms": 7.21
 }

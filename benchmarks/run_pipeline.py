@@ -10,7 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from core.coloring import dsatur, is_proper_coloring, welsh_powell
-from core.constraints import count_hard_constraint_violations, preprocess_instance
+from core.constraints import (
+    count_hard_constraint_violations,
+    preprocess_instance,
+    rebalance_slots_for_rooms,
+)
 from core.fast_ext import solve_sa_kempe_fast
 from core.metaheuristic import compute_toronto_penalty
 from core.models import ConflictGraph, ProblemInstance
@@ -303,9 +307,14 @@ def _run_one_itc(fpath: Path, seed: int, sa_iters: int) -> dict[str, Any]:
         },
     )
 
-    # DSATUR
+    # DSATUR (enforcing ITC COINCIDENCE + AFTER constraints)
     t0 = time.perf_counter()
-    ds_colors = dsatur(g, preassigned=model.preassigned)
+    ds_colors = dsatur(
+        g,
+        preassigned=model.preassigned,
+        after_pairs=model.after_pairs or None,
+        coincidence_pairs=model.coincidence_pairs or None,
+    )
     ds_ms = (time.perf_counter() - t0) * 1000.0
     ds_slots = len(set(ds_colors))
     ds_pen = compute_toronto_penalty(g, ds_colors)
@@ -321,29 +330,35 @@ def _run_one_itc(fpath: Path, seed: int, sa_iters: int) -> dict[str, Any]:
         },
     )
 
-    # SA + Kempe chain
+    # SA + Kempe chain (preserving COINCIDENCE + AFTER constraints)
     sa_res = solve_sa_kempe_fast(
         g,
         ds_colors,
-        num_slots=max(inst.num_slots, ds_slots),
+        num_slots=max(inst.num_slots, max(ds_colors) + 1),
         fixed_nodes=model.fixed_nodes,
         seed=seed,
         max_iterations=sa_iters,
         same_day_forbidden=model.same_day_forbidden or None,
         slots_per_day=inst.slots_per_day,
+        after_pairs=model.after_pairs or None,
+        coincidence_pairs=model.coincidence_pairs or None,
     )
-    sa_colors = [sa_res.assignment[eid] for eid in g.exam_ids]
+    raw_sa_colors = [sa_res.assignment[eid] for eid in g.exam_ids]
+    sa_colors = rebalance_slots_for_rooms(inst, model, raw_sa_colors)
+    sa_assignment = {eid: sa_colors[i] for i, eid in enumerate(g.exam_ids)}
+    sa_slots_used = len(set(sa_colors))
+    sa_pen = compute_toronto_penalty(g, sa_colors)
     sa_hard = count_hard_constraint_violations(model, sa_colors, slots_per_day=inst.slots_per_day)
     room_res = allocate_rooms_for_instance(
-        inst, sa_res.assignment, separate_counts=model.separate_room_counts or None
+        inst, sa_assignment, separate_counts=model.separate_room_counts or None
     )
     _write_json(
         RES_SA / f"itc2007_{name}.json",
         {
             "dataset": name,
-            "slots": sa_res.num_slots_used,
+            "slots": sa_slots_used,
             "target_slots": inst.num_slots,
-            "penalty": round(sa_res.toronto_penalty, 3),
+            "penalty": round(sa_pen, 3),
             "hard_violations": sa_hard,
             "rooms_feasible": room_res.is_feasible,
             "min_cut_slots": len(room_res.min_cut_diagnostics),
@@ -367,8 +382,8 @@ def _run_one_itc(fpath: Path, seed: int, sa_iters: int) -> dict[str, Any]:
         "DSATUR_Slots": ds_slots,
         "DSATUR_Penalty": round(ds_pen, 2),
         "DSATUR_TimeMs": round(ds_ms, 2),
-        "SA_Slots": sa_res.num_slots_used,
-        "SA_Penalty": round(sa_res.toronto_penalty, 2),
+        "SA_Slots": sa_slots_used,
+        "SA_Penalty": round(sa_pen, 2),
         "SA_TimeMs": round(sa_res.solve_time_ms, 2),
         "PiBestRef": None,
         "Threshold15Pct": None,
