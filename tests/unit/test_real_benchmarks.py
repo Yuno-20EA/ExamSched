@@ -64,7 +64,7 @@ def test_real_itc2007_all_12_parse_and_meet_n2_target() -> None:
         )
         if room_res.is_feasible:
             feasible_count += 1
-    assert feasible_count >= 8
+    assert feasible_count == 12
 
 
 def test_itc2007_exam_coincidence_and_zero_duration_flag() -> None:

@@ -6,6 +6,6 @@
   "hard_violations": 0,
   "rooms_feasible": true,
   "min_cut_slots": 0,
-  "time_ms": 5.59,
-  "room_alloc_ms": 1.36
+  "time_ms": 8.66,
+  "room_alloc_ms": 2.23
 }

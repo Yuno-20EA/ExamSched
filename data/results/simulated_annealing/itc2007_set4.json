@@ -2,10 +2,10 @@
   "dataset": "set4",
   "slots": 21,
   "target_slots": 21,
-  "penalty": 17.162,
+  "penalty": 25.604,
   "hard_violations": 0,
-  "rooms_feasible": false,
-  "min_cut_slots": 3,
-  "time_ms": 89.27,
-  "room_alloc_ms": 2.45
+  "rooms_feasible": true,
+  "min_cut_slots": 0,
+  "time_ms": 119.05,
+  "room_alloc_ms": 3.18
 }
