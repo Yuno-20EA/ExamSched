@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -95,20 +95,22 @@ export function OwnerSettingsPanel({ onPendingCountChange, onOpenProofSubmit }: 
     mime: string
   } | null>(null)
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null)
+  const previewUrlRef = useRef<string | null>(null)
 
   const closePreview = useCallback(() => {
-    setPreview((prev) => {
-      if (prev?.objectUrl) URL.revokeObjectURL(prev.objectUrl)
-      return null
-    })
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPreview(null)
   }, [])
 
   useEffect(() => {
     return () => {
-      setPreview((prev) => {
-        if (prev?.objectUrl) URL.revokeObjectURL(prev.objectUrl)
-        return null
-      })
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current)
+        previewUrlRef.current = null
+      }
     }
   }, [])
 
@@ -136,10 +138,11 @@ export function OwnerSettingsPanel({ onPendingCountChange, onOpenProofSubmit }: 
     setError(null)
     try {
       const { url, mime } = await fetchProofFileBlobUrl(item.request_id)
-      setPreview((prev) => {
-        if (prev?.objectUrl) URL.revokeObjectURL(prev.objectUrl)
-        return { item, objectUrl: url, mime }
-      })
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current)
+      }
+      previewUrlRef.current = url
+      setPreview({ item, objectUrl: url, mime })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không mở được tệp minh chứng.')
     } finally {

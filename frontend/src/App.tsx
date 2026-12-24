@@ -28,6 +28,7 @@ import { FlowDiagramBoard } from './components/FlowDiagramBoard'
 import { GuideDrawer } from './components/GuideDrawer'
 import { InvigilatorTable } from './components/InvigilatorTable'
 import { MinCutAlertPanel } from './components/MinCutAlertPanel'
+import { OwnerSettingsPanel } from './components/OwnerSettingsPanel'
 import { RolePortal } from './components/RolePortal'
 import { ScheduleMatrix } from './components/ScheduleMatrix'
 import { StudioAtmosphere, type StudioPreset } from './components/StudioAtmosphere'
@@ -50,9 +51,6 @@ const TeacherAuthModal = lazy(() =>
 )
 const Classroom3DView = lazy(() =>
   import('./components/Classroom3DView').then((m) => ({ default: m.Classroom3DView })),
-)
-const OwnerSettingsPanel = lazy(() =>
-  import('./components/OwnerSettingsPanel').then((m) => ({ default: m.OwnerSettingsPanel })),
 )
 
 type TeacherTabKey = 'allocate' | 'conflicts' | 'rooms' | 'settings'
@@ -781,19 +779,10 @@ export function App() {
             )}
 
             {teacherTab === 'settings' && (
-              <Suspense
-                fallback={
-                  <div className="studio-glass flex h-60 items-center justify-center rounded-2xl border border-hairline bg-canvas-soft/75 text-sm text-ink-secondary">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.8} aria-hidden="true" />
-                    Đang mở mục Cài đặt...
-                  </div>
-                }
-              >
-                <OwnerSettingsPanel
-                  onPendingCountChange={setPendingProofCount}
-                  onOpenProofSubmit={() => setTeacherAuthOpen(true)}
-                />
-              </Suspense>
+              <OwnerSettingsPanel
+                onPendingCountChange={setPendingProofCount}
+                onOpenProofSubmit={() => setTeacherAuthOpen(true)}
+              />
             )}
           </div>
         )}
