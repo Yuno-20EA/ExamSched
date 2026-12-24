@@ -68,6 +68,29 @@ def test_room_allocation_feasible_and_min_cut_deficit() -> None:
     assert not res_none.is_feasible
     assert res_none.min_cut_diagnostics[0].seat_deficit == 60
 
+    # Single-student regular exam with only a non-accessible room stays feasible.
+    single_inst = ProblemInstance(
+        "single",
+        exams=(Exam("ES", "CS", "Solo", 60, ("S1",)),),
+        rooms=(Room("REG", "Regular Only", 10, is_accessible=False),),
+    )
+    res_single = allocate_rooms_for_instance(single_inst, {"ES": 0})
+    assert res_single.is_feasible is True
+    assert len(res_single.allocations) == 1
+    assert res_single.allocations[0].assigned_students == 1
+
+    # Exam requiring accessible room with only regular room fails with deficit == demand.
+    acc_only_inst = ProblemInstance(
+        "acc_only",
+        exams=(Exam("EA", "CA", "AccExam", 60, ("S1", "S2"), requires_accessible_room=True),),
+        rooms=(Room("REG", "Regular Only", 10, is_accessible=False),),
+    )
+    res_acc_only = allocate_rooms_for_instance(acc_only_inst, {"EA": 0})
+    assert res_acc_only.is_feasible is False
+    assert res_acc_only.min_cut_diagnostics[0].seat_deficit == 2
+    assert res_acc_only.min_cut_diagnostics[0].contending_exam_ids == ["EA"]
+    assert res_acc_only.min_cut_diagnostics[0].saturated_room_ids == []
+
 
 def test_hopcroft_karp_and_invigilator_circulation() -> None:
     assert hopcroft_karp(0, 3, []) == {}

@@ -65,10 +65,10 @@ exclude_dirs = ["tests", ".venv"]
 
 [tool.mutmut]
 source_paths = ["core"]
-only_mutate = ["core/coloring/greedy.py"]
+only_mutate = ["core/network_flow/edmonds_karp.py"]
 also_copy = ["benchmarks"]
 pytest_add_cli_args = ["-o", "addopts="]
 pytest_add_cli_args_test_selection = [
-    "tests/unit/test_coloring.py",
-    "tests/unit/test_models.py",
+    "tests/unit/test_flow_matching.py",
+    "tests/oracle/test_flow_matching_oracle.py",
 ]

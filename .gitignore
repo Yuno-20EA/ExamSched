@@ -24,6 +24,9 @@ lean/.lake/
 # Knowledge graph (regenerated locally via `graphify update .`)
 graphify-out/
 
+# Local AI agent skills (kept locally on disk, not pushed to GitHub)
+.agent/skills/
+
 # Secrets & Sensitive Data (R5)
 .env
 .env.*
