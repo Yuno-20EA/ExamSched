@@ -160,6 +160,7 @@ export interface SeatOccupant {
   course_code: string | null
   slot_id: number | null
   status: 'assigned' | 'empty' | 'priority' | 'blocked'
+  is_self?: boolean
 }
 
 export interface RoomLayoutView {
@@ -167,6 +168,17 @@ export interface RoomLayoutView {
   available_slots: number[]
   active_slot: number | null
   occupants: SeatOccupant[]
+}
+
+export interface RoomFlowLink {
+  slot_id: number
+  day: number
+  slot_in_day: number
+  room_id: string
+  room_name: string
+  room_capacity: number
+  assigned_students: number
+  exam_codes: string[]
 }
 
 export interface FlowDiagramResponse {
@@ -209,5 +221,6 @@ export interface FlowDiagramResponse {
     saturated_rooms: string[]
     status: 'ok' | 'tight' | 'deficit'
   }>
+  room_flow_links?: RoomFlowLink[]
 }
 

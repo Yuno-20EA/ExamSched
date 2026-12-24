@@ -7,8 +7,8 @@
 @layer base {
   :root,
   html[data-theme='night'] {
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-display: 'Archivo', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    --font-display: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     --glass-specular: 255 255 255;
     --glass-drop: 0 0 0;
     --canvas: 19 24 24;

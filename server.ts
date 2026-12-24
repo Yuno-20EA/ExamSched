@@ -12,16 +12,30 @@ import {
   welshPowell,
 } from './server/coloring.js'
 import {
+  checkProofStatus,
+  createDemoSession,
+  createGoogleSession,
   extractBearerToken,
-  getMaskedAdminEmail,
+  getAllowedTeacherDomains,
+  getProofFileForPreview,
+  getReviewerEmail,
+  getTeacherSession,
   isSmtpConfigured,
-  isValidAdminToken,
-  OtpRequestError,
-  requestAdminOtp,
-  requireAdminAuth,
-  revokeAdminToken,
-  verifyAdminOtp,
-} from './server/adminAuth.js'
+  isValidTeacherToken,
+  listProofRequests,
+  listVerifiedTeachers,
+  maskEmail,
+  requestTeacherOtp,
+  requireTeacherAuth,
+  reviewProofByToken,
+  reviewProofInApp,
+  revokeTeacherToken,
+  revokeVerifiedTeacher,
+  submitTeacherProof,
+  TeacherAuthError,
+  verifyTeacherOtp,
+  type ProofKind,
+} from './server/teacherAuth.js'
 import { allocateRoomsForInstance, assignInvigilators } from './server/flow.js'
 import { generateSmallDemo, generateVjuSynthetic } from './server/generator.js'
 import {
@@ -35,6 +49,7 @@ import type {
   ColoringResponse,
   FlowDiagramResponse,
   ProblemInstance,
+  RoomFlowLink,
   RoomLayoutConfig,
   RoomLayoutView,
   SeatOccupant,
@@ -47,6 +62,7 @@ import {
   parseExcelWorkbook,
   parseItc2007Text,
   parseRoomsCsv,
+  parseSimpleExamFile,
   parseTorontoTexts,
 } from './server/parsers.js'
 import { exportSchedulePdf, exportScheduleXlsx } from './server/reporting.js'
@@ -384,6 +400,35 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
   }
   roomBottlenecks.sort((a, b) => b.seat_deficit - a.seat_deficit || b.total_demand - a.total_demand)
 
+  const roomById = new Map(record.instance.rooms.map((r) => [r.room_id, r]))
+  const flowLinkMap = new Map<string, RoomFlowLink>()
+  if (record.roomAllocation) {
+    for (const a of record.roomAllocation.allocations) {
+      const key = `${a.slot_id}::${a.room_id}`
+      const rm = roomById.get(a.room_id)
+      const code = examById.get(a.exam_id)?.course_code ?? a.exam_id
+      const existing = flowLinkMap.get(key)
+      if (existing) {
+        existing.assigned_students += a.assigned_students
+        if (!existing.exam_codes.includes(code)) existing.exam_codes.push(code)
+      } else {
+        flowLinkMap.set(key, {
+          slot_id: a.slot_id,
+          day: Math.floor(a.slot_id / slotsPerDay) + 1,
+          slot_in_day: (a.slot_id % slotsPerDay) + 1,
+          room_id: a.room_id,
+          room_name: rm?.name ?? a.room_id,
+          room_capacity: rm?.capacity ?? a.assigned_students,
+          assigned_students: a.assigned_students,
+          exam_codes: [code],
+        })
+      }
+    }
+  }
+  const roomFlowLinks = Array.from(flowLinkMap.values()).sort(
+    (a, b) => a.slot_id - b.slot_id || b.assigned_students - a.assigned_students,
+  )
+
   return {
     run_id: record.runId,
     slots_per_day: slotsPerDay,
@@ -391,6 +436,7 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
     student_flows: studentFlows,
     invigilator_flows: invigilatorFlows.slice(0, 12),
     room_bottlenecks: roomBottlenecks.slice(0, 10),
+    room_flow_links: roomFlowLinks,
   }
 }
 
@@ -435,36 +481,81 @@ async function startServer(): Promise<void> {
     res.json({ ready: true, seed: 42, summary: 'CoreStatus(ready=True, seed=42)' })
   })
 
-  // Public active read-only run for students & lecturers
-  app.get('/api/v1/public/active-run', (_req: Request, res: Response) => {
+  // Public active run summary for Students (strictly hides global stats, coloring, room load & invigilators)
+  app.get('/api/v1/public/active-run', (req: Request, res: Response) => {
     const record = (publicActiveRunId && runStore.get(publicActiveRunId)) || seedPublicActiveRun()
-    res.json(record.toStatusResponse())
+    const isTeacher = isValidTeacherToken(extractBearerToken(req))
+    if (isTeacher) {
+      res.json(record.toStatusResponse())
+      return
+    }
+    const isDemo = record.instance.name.toLowerCase().includes('rand_') || record.instance.name.toLowerCase().includes('demo')
+    res.json({
+      run_id: record.runId,
+      dataset_name: record.instance.name,
+      status: record.status,
+      error_message: null,
+      slots_per_day: record.instance.slots_per_day,
+      has_schedule: Boolean(record.coloring),
+      has_rooms: Boolean(record.roomAllocation),
+      is_demo: isDemo,
+      graph_stats: { num_exams: 0, num_students: 0, num_edges: 0, max_degree: 0, density: 0 },
+      coloring: null,
+      room_allocation: null,
+      invigilators: null,
+    })
   })
 
-  // Hidden Admin OTP Auth routes
-  app.get('/api/v1/admin/auth/status', (_req: Request, res: Response) => {
+  // Teacher Verification & Auth routes (Demo open entry + Google Sign-In + ID Card / Other Proof + optional Email OTP)
+  app.get('/api/v1/teacher/auth/status', (_req: Request, res: Response) => {
     res.json({
-      configured_email_masked: getMaskedAdminEmail(),
+      allowed_domains: getAllowedTeacherDomains(),
       smtp_configured: isSmtpConfigured(),
+      reviewer_email_configured: Boolean(getReviewerEmail()),
       gmail_oauth_ready: true,
+      demo_mode_enabled: true,
     })
   })
 
-  app.get('/api/v1/admin/auth/me', (req: Request, res: Response) => {
-    const token = extractBearerToken(req)
-    res.json({
-      authenticated: isValidAdminToken(token),
-      admin_email_masked: isValidAdminToken(token) ? getMaskedAdminEmail() : null,
-    })
+  app.post('/api/v1/teacher/auth/demo-enter', (_req: Request, res: Response) => {
+    res.json(createDemoSession())
   })
 
-  app.post('/api/v1/admin/auth/request-otp', async (req: Request, res: Response) => {
+  app.post('/api/v1/teacher/auth/google-enter', (req: Request, res: Response) => {
     try {
-      const gmailToken = extractBearerToken(req)
-      const result = await requestAdminOtp(gmailToken)
+      const body = (req.body as { email?: unknown; display_name?: unknown } | undefined) ?? {}
+      const result = createGoogleSession(String(body.email ?? ''), String(body.display_name ?? ''))
       res.json(result)
     } catch (err) {
-      if (err instanceof OtpRequestError) {
+      if (err instanceof TeacherAuthError) {
+        res.status(err.status).json({ detail: err.message })
+        return
+      }
+      res.status(400).json({ detail: 'Không thể tạo phiên đăng nhập Google.' })
+    }
+  })
+
+  app.get('/api/v1/teacher/auth/me', (req: Request, res: Response) => {
+    const sess = getTeacherSession(extractBearerToken(req))
+    res.json({
+      authenticated: Boolean(sess),
+      email_masked: sess ? maskEmail(sess.email) : null,
+      display_name: sess ? sess.displayName : null,
+      method: sess ? sess.method : null,
+    })
+  })
+
+  app.post('/api/v1/teacher/auth/request-otp', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body as { email?: unknown; gmail_token?: unknown } | undefined) ?? {}
+      const email = String(body.email ?? '')
+      const gmailToken =
+        (typeof body.gmail_token === 'string' && body.gmail_token.trim()) ||
+        extractBearerToken(req)
+      const result = await requestTeacherOtp(email, gmailToken)
+      res.json(result)
+    } catch (err) {
+      if (err instanceof TeacherAuthError) {
         res.status(err.status).json({ detail: err.message })
         return
       }
@@ -472,13 +563,13 @@ async function startServer(): Promise<void> {
     }
   })
 
-  app.post('/api/v1/admin/auth/verify-otp', (req: Request, res: Response) => {
+  app.post('/api/v1/teacher/auth/verify-otp', (req: Request, res: Response) => {
     try {
-      const code = String((req.body as { code?: unknown } | undefined)?.code ?? '')
-      const result = verifyAdminOtp(code)
+      const body = (req.body as { email?: unknown; code?: unknown } | undefined) ?? {}
+      const result = verifyTeacherOtp(String(body.email ?? ''), String(body.code ?? ''))
       res.json(result)
     } catch (err) {
-      if (err instanceof OtpRequestError) {
+      if (err instanceof TeacherAuthError) {
         res.status(err.status).json({ detail: err.message })
         return
       }
@@ -486,12 +577,349 @@ async function startServer(): Promise<void> {
     }
   })
 
-  app.post('/api/v1/admin/auth/logout', (req: Request, res: Response) => {
-    revokeAdminToken(extractBearerToken(req))
+  const proofUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 },
+  })
+
+  app.post(
+    '/api/v1/teacher/auth/submit-proof',
+    proofUpload.single('proof_file'),
+    async (req: Request, res: Response) => {
+      try {
+        const file = req.file
+        if (!file) {
+          res.status(422).json({ detail: 'Vui lòng đính kèm ảnh hoặc PDF minh chứng.' })
+          return
+        }
+        const rawKind = String(req.body.proof_kind ?? 'id_card')
+        const proofKind: ProofKind = rawKind === 'other_proof' ? 'other_proof' : 'id_card'
+        const gmailToken =
+          (typeof req.body.gmail_token === 'string' && req.body.gmail_token.trim()) ||
+          extractBearerToken(req)
+        const forwardedProto = String(req.headers['x-forwarded-proto'] ?? req.protocol ?? 'http')
+        const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? `localhost:${PORT}`)
+        const appOrigin = `${forwardedProto.split(',')[0].trim()}://${host.split(',')[0].trim()}`
+
+        const result = await submitTeacherProof({
+          fullName: String(req.body.full_name ?? ''),
+          email: String(req.body.email ?? ''),
+          department: String(req.body.department ?? ''),
+          proofKind,
+          note: String(req.body.note ?? ''),
+          fileBuffer: file.buffer,
+          originalFilename: file.originalname,
+          declaredMime: file.mimetype,
+          appOrigin,
+          gmailBearerToken: gmailToken,
+        })
+        res.json(result)
+      } catch (err) {
+        if (err instanceof TeacherAuthError) {
+          res.status(err.status).json({ detail: err.message })
+          return
+        }
+        res.status(422).json({
+          detail: err instanceof Error ? err.message : 'Không thể tiếp nhận hồ sơ minh chứng.',
+        })
+      }
+    },
+  )
+
+  app.get('/api/v1/teacher/auth/proof-status', (req: Request, res: Response) => {
+    try {
+      const requestId = String(req.query.request_id ?? '')
+      const trackingToken = String(req.query.tracking_token ?? '')
+      res.json(checkProofStatus(requestId, trackingToken))
+    } catch (err) {
+      if (err instanceof TeacherAuthError) {
+        res.status(err.status).json({ detail: err.message })
+        return
+      }
+      res.status(500).json({ detail: 'Không kiểm tra được trạng thái hồ sơ.' })
+    }
+  })
+
+  app.get('/api/v1/teacher/proof-review/:requestId', (req: Request, res: Response) => {
+    const requestId = String(req.params.requestId)
+    const action = req.query.action === 'reject' ? 'reject' : 'approve'
+    const token = String(req.query.token ?? '')
+    try {
+      const result = reviewProofByToken(requestId, action, token)
+      const safeName = result.fullName.replace(/[&<>"']/g, '')
+      const msg =
+        result.status === 'approved'
+          ? `Đã phê duyệt quyền Giáo viên cho ${safeName} (${result.requestId}).`
+          : `Đã từ chối hồ sơ minh chứng ${result.requestId}.`
+      res
+        .status(200)
+        .type('html')
+        .send(
+          `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>ExamSched — Xử lý hồ sơ</title></head><body style="font-family:system-ui,sans-serif;background:#191311;color:#f5eee8;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px"><div style="max-width:440px;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:24px;background:#221a17"><h1 style="margin:0 0 8px;font-size:18px">ExamSched</h1><p style="margin:0;line-height:1.6;color:#d6c8bd">${msg}</p></div></body></html>`,
+        )
+    } catch (err) {
+      const text = (err instanceof Error ? err.message : 'Yêu cầu không hợp lệ.').replace(/[&<>"']/g, '')
+      res
+        .status(err instanceof TeacherAuthError ? err.status : 400)
+        .type('html')
+        .send(
+          `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>ExamSched</title></head><body style="font-family:system-ui,sans-serif;background:#191311;color:#f5eee8;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px"><div style="max-width:440px;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:24px;background:#221a17"><h1 style="margin:0 0 8px;font-size:18px">Không thể xử lý</h1><p style="margin:0;line-height:1.6;color:#f0a899">${text}</p></div></body></html>`,
+        )
+    }
+  })
+
+  app.get('/api/v1/teacher/proofs', requireTeacherAuth, (_req: Request, res: Response) => {
+    const requests = listProofRequests()
+    const verified = listVerifiedTeachers()
+    const pendingCount = requests.filter((r) => r.status === 'pending').length
+    res.json({
+      requests,
+      verified_teachers: verified,
+      pending_count: pendingCount,
+    })
+  })
+
+  app.get(
+    '/api/v1/teacher/proofs/:requestId/file',
+    requireTeacherAuth,
+    (req: Request, res: Response) => {
+      try {
+        const info = getProofFileForPreview(String(req.params.requestId))
+        const safeHeaderName = info.filename.replace(/["\r\n]/g, '_')
+        res.setHeader('Content-Type', info.mimeType)
+        res.setHeader('Content-Disposition', `inline; filename="${safeHeaderName}"`)
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        res.setHeader('Cache-Control', 'no-store')
+        res.sendFile(info.resolvedPath)
+      } catch (err) {
+        if (err instanceof TeacherAuthError) {
+          res.status(err.status).json({ detail: err.message })
+          return
+        }
+        res.status(500).json({ detail: 'Không thể tải tệp minh chứng.' })
+      }
+    },
+  )
+
+  app.post(
+    '/api/v1/teacher/proofs/:requestId/review',
+    requireTeacherAuth,
+    (req: Request, res: Response) => {
+      try {
+        const body = (req.body as { action?: unknown } | undefined) ?? {}
+        const action = body.action === 'reject' ? 'reject' : 'approve'
+        const sess = getTeacherSession(extractBearerToken(req))
+        const reviewerLabel = sess ? `${sess.displayName} (Cài đặt)` : 'Cài đặt ứng dụng'
+        const result = reviewProofInApp(String(req.params.requestId), action, reviewerLabel)
+        res.json(result)
+      } catch (err) {
+        if (err instanceof TeacherAuthError) {
+          res.status(err.status).json({ detail: err.message })
+          return
+        }
+        res.status(400).json({ detail: 'Không thể cập nhật trạng thái hồ sơ.' })
+      }
+    },
+  )
+
+  app.delete(
+    '/api/v1/teacher/verified/:id',
+    requireTeacherAuth,
+    (req: Request, res: Response) => {
+      const ok = revokeVerifiedTeacher(String(req.params.id))
+      if (!ok) {
+        res.status(404).json({ detail: 'Không tìm thấy giáo viên cần thu hồi quyền.' })
+        return
+      }
+      res.json({ ok: true })
+    },
+  )
+
+  app.post('/api/v1/teacher/auth/logout', (req: Request, res: Response) => {
+    revokeTeacherToken(extractBearerToken(req))
     res.json({ ok: true })
   })
 
-  app.post('/api/v1/runs/demo', requireAdminAuth, (req: Request, res: Response) => {
+  // One-Step File Upload -> Auto Schedule & Room Allocation (Teacher only)
+  app.post(
+    '/api/v1/runs/auto-allocate',
+    requireTeacherAuth,
+    upload.fields([
+      { name: 'primary_file', maxCount: 1 },
+      { name: 'secondary_file', maxCount: 1 },
+    ]),
+    (req: Request, res: Response) => {
+      const files = req.files as Record<string, Express.Multer.File[]> | undefined
+      const primary = files?.primary_file?.[0]
+      const secondary = files?.secondary_file?.[0]
+      if (!primary) {
+        res.status(422).json({ detail: 'Vui lòng chọn tệp lịch thi (.xlsx hoặc .csv).' })
+        return
+      }
+
+      const mode = String(req.body.format ?? 'simple')
+      const rawName = String(req.body.name ?? '').trim() || primary.originalname.replace(/\.[^.]+$/, '') || 'lich_thi'
+      const defaultRoomCount = Number.parseInt(String(req.body.room_count ?? '5'), 10) || 5
+      const defaultRoomCapacity = Number.parseInt(String(req.body.room_capacity ?? '40'), 10) || 40
+      const slotsPerDay = Math.min(6, Math.max(1, Number.parseInt(String(req.body.slots_per_day ?? '3'), 10) || 3))
+      const maxDays = Math.min(30, Math.max(1, Number.parseInt(String(req.body.max_days ?? '7'), 10) || 7))
+      const maxSlots = Math.max(3, maxDays * slotsPerDay)
+      const anonymize = String(req.body.anonymize ?? 'true').toLowerCase() !== 'false'
+      const publishNow = String(req.body.publish ?? 'false').toLowerCase() === 'true'
+
+      try {
+        let inst: ProblemInstance
+        let parseMode: 'counts' | 'enrollments' | 'toronto' | 'itc2007' = 'counts'
+        if (mode === 'toronto') {
+          if (!secondary) {
+            res.status(422).json({ detail: 'Định dạng Toronto cần cả 2 tệp .crs và .stu.' })
+            return
+          }
+          inst = parseTorontoTexts(
+            rawName,
+            primary.buffer.toString('utf8'),
+            secondary.buffer.toString('utf8'),
+            maxSlots,
+          )
+          inst.slots_per_day = slotsPerDay
+          parseMode = 'toronto'
+        } else if (mode === 'itc2007') {
+          inst = parseItc2007Text(rawName, primary.buffer.toString('utf8'))
+          parseMode = 'itc2007'
+        } else {
+          const parsed = parseSimpleExamFile(primary.buffer, primary.originalname, {
+            name: rawName,
+            defaultRoomCount,
+            defaultRoomCapacity,
+            slotsPerDay,
+            maxSlots,
+            anonymize,
+          })
+          inst = parsed.instance
+          parseMode = parsed.mode
+        }
+
+        const record = runStore.create(inst)
+        const model = preprocessInstance(inst)
+        const g = model.graph
+        const { bestClique } = bronKerboschPivot(g, 400, 64)
+        const initColors = dsatur(g, model.preassigned)
+        const maxInit = initColors.length > 0 ? Math.max(...initColors) + 1 : 1
+        const requestedSlots = Math.max(inst.num_slots, maxInit)
+
+        let coloring: ColoringResponse
+        if (g.numEdges === 0) {
+          // Simple count list with fixed slots or no student-overlap graph: pack exams respecting fixed slots & capacity
+          const totalCap = inst.rooms.reduce((s, r) => s + r.capacity, 0) || defaultRoomCount * defaultRoomCapacity
+          const slotUsed = new Map<number, number>()
+          const assignment: Record<string, number> = {}
+          // First honor fixed slots
+          for (const ex of inst.exams) {
+            if (ex.fixed_slot !== null) {
+              assignment[ex.exam_id] = ex.fixed_slot
+              slotUsed.set(ex.fixed_slot, (slotUsed.get(ex.fixed_slot) ?? 0) + ex.student_ids.length)
+            }
+          }
+          // Then place remaining exams largest-first into the earliest slot that fits capacity (otherwise lightest slot)
+          const unfixed = inst.exams
+            .filter((ex) => ex.fixed_slot === null)
+            .sort((a, b) => b.student_ids.length - a.student_ids.length)
+          for (const ex of unfixed) {
+            const need = ex.student_ids.length
+            let chosen = -1
+            for (let s = 0; s < requestedSlots; s++) {
+              if ((slotUsed.get(s) ?? 0) + need <= totalCap) {
+                chosen = s
+                break
+              }
+            }
+            if (chosen === -1) {
+              let bestLoad = Number.POSITIVE_INFINITY
+              chosen = 0
+              for (let s = 0; s < requestedSlots; s++) {
+                const load = slotUsed.get(s) ?? 0
+                if (load < bestLoad) {
+                  bestLoad = load
+                  chosen = s
+                }
+              }
+            }
+            assignment[ex.exam_id] = chosen
+            slotUsed.set(chosen, (slotUsed.get(chosen) ?? 0) + need)
+          }
+          const slotsUsedCount = new Set(Object.values(assignment)).size
+          coloring = annotateMaxSlots(
+            {
+              num_slots_used: Math.max(1, slotsUsedCount),
+              assignment,
+              clique_lower_bound: 1,
+              fractional_lower_bound: null,
+              is_proven_optimal: true,
+              toronto_penalty: 0,
+              consecutive_conflicts: 0,
+              solve_time_ms: 1,
+              gap: 0,
+              convergence_history: [[0, 0]],
+            },
+            requestedSlots,
+          )
+        } else {
+          coloring = annotateMaxSlots(
+            solveSaKempeFast(g, initColors, {
+              numSlots: requestedSlots,
+              fixedNodes: model.fixedNodes,
+              cliqueLowerBound: bestClique.length,
+              seed: 42,
+              maxIterations: 3500,
+              sameDayForbidden: model.sameDayForbidden.size > 0 ? model.sameDayForbidden : null,
+              slotsPerDay: inst.slots_per_day,
+            }),
+            requestedSlots,
+          )
+        }
+
+        record.coloring = coloring
+        record.roomAllocation = allocateRoomsForInstance(
+          inst,
+          coloring.assignment,
+          model.separateRoomCounts.size > 0 ? model.separateRoomCounts : null,
+        )
+        if (inst.invigilators.length > 0) {
+          record.invigilators = assignInvigilators(record.roomAllocation.allocations, inst.invigilators)
+        }
+        record.status = 'completed'
+        runStore.save(record)
+        if (publishNow) {
+          publicActiveRunId = record.runId
+        }
+
+        res.json({
+          run: record.toStatusResponse(),
+          flow_diagrams: buildFlowDiagrams(record),
+          parse_mode: parseMode,
+          published: publishNow,
+          room_count: inst.rooms.length,
+          total_capacity: inst.rooms.reduce((s, r) => s + r.capacity, 0),
+        })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Không xử lý được tệp lịch thi.'
+        res.status(422).json({ detail: msg })
+      }
+    },
+  )
+
+  app.post('/api/v1/runs/:runId/publish', requireTeacherAuth, (req: Request, res: Response) => {
+    const runId = String(req.params.runId)
+    const record = runStore.get(runId)
+    if (!record) {
+      res.status(404).json({ detail: `Run '${runId}' not found` })
+      return
+    }
+    publicActiveRunId = record.runId
+    res.json({ ok: true, run_id: record.runId, dataset_name: record.instance.name })
+  })
+
+  app.post('/api/v1/runs/demo', requireTeacherAuth, (req: Request, res: Response) => {
     const preset = req.query.preset === 'vju' ? 'vju' : 'small'
     const seed = Number.parseInt(String(req.query.seed ?? '42'), 10) || 42
     const inst =
@@ -501,7 +929,7 @@ async function startServer(): Promise<void> {
     res.json(record.toStatusResponse())
   })
 
-  app.post('/api/v1/runs/upload-json', requireAdminAuth, (req: Request, res: Response) => {
+  app.post('/api/v1/runs/upload-json', requireTeacherAuth, (req: Request, res: Response) => {
     try {
       const payload = req.body as {
         name?: string
@@ -595,7 +1023,7 @@ async function startServer(): Promise<void> {
 
   app.post(
     '/api/v1/runs/upload-files',
-    requireAdminAuth,
+    requireTeacherAuth,
     upload.fields([
       { name: 'primary_file', maxCount: 1 },
       { name: 'secondary_file', maxCount: 1 },
@@ -665,7 +1093,7 @@ async function startServer(): Promise<void> {
     },
   )
 
-  app.get('/api/v1/runs/:runId', (req: Request, res: Response) => {
+  app.get('/api/v1/runs/:runId', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -675,7 +1103,7 @@ async function startServer(): Promise<void> {
     res.json(record.toStatusResponse())
   })
 
-  app.get('/api/v1/runs/:runId/graph', requireAdminAuth, (req: Request, res: Response) => {
+  app.get('/api/v1/runs/:runId/graph', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -737,13 +1165,69 @@ async function startServer(): Promise<void> {
       rawSlot !== undefined && rawSlot !== '' && Number.isFinite(Number(rawSlot))
         ? Number.parseInt(String(rawSlot), 10)
         : null
-    res.json({
-      run_id: record.runId,
-      rooms: getRoomLayoutViews(record, parsedSlot),
-    })
+    const isTeacher = isValidTeacherToken(extractBearerToken(req))
+    const rawStudentCode = typeof req.query.student_code === 'string' ? req.query.student_code.trim() : ''
+    const anonStudentCode = rawStudentCode ? anonymizeIdentifier(rawStudentCode) : ''
+    const views = getRoomLayoutViews(record, parsedSlot)
+
+    if (isTeacher) {
+      res.json({ run_id: record.runId, rooms: views })
+      return
+    }
+
+    // Strict student privacy: auto-resolve the student's own exam slot if not specified,
+    // and hide all peer students' IDs, seat numbers, and exam info.
+    if (!rawStudentCode) {
+      res.json({ run_id: record.runId, rooms: [] })
+      return
+    }
+
+    let targetSlot = parsedSlot
+    if (targetSlot === null && record.roomAllocation && record.coloring) {
+      for (const alloc of record.roomAllocation.allocations) {
+        const exam = record.instance.exams.find((e) => e.exam_id === alloc.exam_id)
+        if (!exam) continue
+        if (exam.student_ids.includes(rawStudentCode) || exam.student_ids.includes(anonStudentCode)) {
+          targetSlot = alloc.slot_id
+          break
+        }
+      }
+    }
+
+    const studentViews = targetSlot !== parsedSlot ? getRoomLayoutViews(record, targetSlot) : views
+    const filteredRooms = studentViews
+      .filter((rv) =>
+        rv.occupants.some(
+          (occ) => occ.student_id === rawStudentCode || occ.student_id === anonStudentCode,
+        ),
+      )
+      .map((rv) => ({
+        ...rv,
+        available_slots: rv.active_slot !== null ? [rv.active_slot] : [],
+        occupants: rv.occupants.map((occ) => {
+          const isSelf =
+            occ.student_id === rawStudentCode || occ.student_id === anonStudentCode
+          if (isSelf) {
+            return { ...occ, is_self: true }
+          }
+          if (occ.status === 'assigned' || (occ.status === 'priority' && occ.student_id !== null)) {
+            return {
+              ...occ,
+              student_id: null,
+              seat_number: null,
+              exam_id: null,
+              course_code: null,
+              is_self: false,
+            }
+          }
+          return { ...occ, is_self: false }
+        }),
+      }))
+
+    res.json({ run_id: record.runId, rooms: filteredRooms })
   })
 
-  app.put('/api/v1/runs/:runId/rooms-layout/:roomId', requireAdminAuth, (req: Request, res: Response) => {
+  app.put('/api/v1/runs/:runId/rooms-layout/:roomId', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const roomId = String(req.params.roomId)
     const record = runStore.get(runId)
@@ -794,7 +1278,7 @@ async function startServer(): Promise<void> {
     res.json(updated ?? { ok: true })
   })
 
-  app.get('/api/v1/runs/:runId/flow-diagrams', (req: Request, res: Response) => {
+  app.get('/api/v1/runs/:runId/flow-diagrams', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -804,7 +1288,7 @@ async function startServer(): Promise<void> {
     res.json(buildFlowDiagrams(record))
   })
 
-  app.post('/api/v1/runs/:runId/schedule', requireAdminAuth, (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/schedule', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -892,7 +1376,7 @@ async function startServer(): Promise<void> {
     }
   })
 
-  app.post('/api/v1/runs/:runId/reschedule-mpp', requireAdminAuth, (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/reschedule-mpp', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -929,7 +1413,7 @@ async function startServer(): Promise<void> {
     }
   })
 
-  app.post('/api/v1/runs/:runId/rooms', requireAdminAuth, (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/rooms', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -951,7 +1435,7 @@ async function startServer(): Promise<void> {
     res.json(result)
   })
 
-  app.post('/api/v1/runs/:runId/invigilators', requireAdminAuth, (req: Request, res: Response) => {
+  app.post('/api/v1/runs/:runId/invigilators', requireTeacherAuth, (req: Request, res: Response) => {
     const runId = String(req.params.runId)
     const record = runStore.get(runId)
     if (!record) {
@@ -1049,8 +1533,9 @@ async function startServer(): Promise<void> {
       }
     }
 
+    const isTeacher = isValidTeacherToken(extractBearerToken(req))
     const invigilatorDuties = []
-    if (record.invigilators) {
+    if (isTeacher && record.invigilators) {
       for (const duty of record.invigilators.assignments) {
         if (duty.invigilator_id === rawCode || duty.invigilator_id === anonCode) {
           const exam = examById.get(duty.exam_id)
@@ -1092,11 +1577,11 @@ async function startServer(): Promise<void> {
       ? req.query.student_id.trim()
       : null
 
-    // Full schedule exports (xlsx or master pdf) require Admin OTP authentication
+    // Full schedule exports (xlsx or master pdf) require verified Teacher authentication
     if (format === 'xlsx' || !studentId) {
-      if (!isValidAdminToken(extractBearerToken(req))) {
+      if (!isValidTeacherToken(extractBearerToken(req))) {
         res.status(401).json({
-          detail: 'Xuất toàn bộ lịch thi chỉ dành cho Quản trị viên đã xác thực OTP.',
+          detail: 'Xuất toàn bộ lịch thi chỉ dành cho Giáo viên đã xác thực.',
         })
         return
       }

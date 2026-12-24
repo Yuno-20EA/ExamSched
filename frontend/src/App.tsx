@@ -1,37 +1,29 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
-  Database,
-  FileUp,
+  ArrowLeft,
+  Eye,
   HelpCircle,
-  Layers,
   Loader2,
   LogOut,
-  Play,
   ShieldCheck,
-  Upload,
   X,
 } from 'lucide-react'
 import {
   allocateRooms,
   assignInvigilators,
   createDemoRun,
+  fetchProofQueue,
   getConflictGraph,
+  getFlowDiagrams,
   getPublicActiveRun,
-  logoutAdminSession,
+  getRun,
+  logoutTeacherSession,
   rescheduleMpp,
   scheduleRun,
-  uploadDatasetFiles,
 } from './api/client'
 import { BrandLogo } from './components/BrandLogo'
 import { ConflictGraphView } from './components/ConflictGraphView'
-
-const AdminOtpModal = lazy(() =>
-  import('./components/AdminOtpModal').then((m) => ({ default: m.AdminOtpModal })),
-)
-const Classroom3DView = lazy(() =>
-  import('./components/Classroom3DView').then((m) => ({ default: m.Classroom3DView })),
-)
 import { FlowDiagramBoard } from './components/FlowDiagramBoard'
 import { GuideDrawer } from './components/GuideDrawer'
 import { InvigilatorTable } from './components/InvigilatorTable'
@@ -40,33 +32,37 @@ import { RolePortal } from './components/RolePortal'
 import { ScheduleMatrix } from './components/ScheduleMatrix'
 import { StudioAtmosphere, type StudioPreset } from './components/StudioAtmosphere'
 import { StudioLightingPanel } from './components/StudioLightingPanel'
+import { TeacherAllocationStudio } from './components/TeacherAllocationStudio'
 import { MOCK_RUN } from './mocks/sampleRun'
 import { LookupPortal } from './pages/LookupPortal'
 import type {
+  AutoAllocateResponse,
   ColoringAlgorithm,
   ConflictGraphPreview,
+  FlowDiagramResponse,
   PerturbationResponse,
   RunStatusResponse,
+  TeacherSessionInfo,
 } from './types/api'
 
-type AdminTabKey = 'dashboard' | 'schedule' | 'rooms' | 'lookup'
-type PublicTabKey = 'lookup' | 'classroom3d' | 'diagrams'
-type PublicRoleMode = 'student' | 'lecturer'
+const TeacherAuthModal = lazy(() =>
+  import('./components/TeacherAuthModal').then((m) => ({ default: m.TeacherAuthModal })),
+)
+const Classroom3DView = lazy(() =>
+  import('./components/Classroom3DView').then((m) => ({ default: m.Classroom3DView })),
+)
+const OwnerSettingsPanel = lazy(() =>
+  import('./components/OwnerSettingsPanel').then((m) => ({ default: m.OwnerSettingsPanel })),
+)
 
-const ADMIN_TABS: Array<{ key: AdminTabKey; label: string }> = [
-  { key: 'dashboard', label: '1. Dữ liệu' },
-  { key: 'schedule', label: '2. Lịch thi' },
-  { key: 'rooms', label: '3. Phòng 3D & Coi thi' },
-  { key: 'lookup', label: '4. Tra cứu & Xuất' },
+type TeacherTabKey = 'allocate' | 'conflicts' | 'rooms' | 'settings'
+
+const TEACHER_TABS: Array<{ key: TeacherTabKey; label: string }> = [
+  { key: 'allocate', label: 'Tự phân phòng' },
+  { key: 'conflicts', label: 'Lịch & Xung đột' },
+  { key: 'rooms', label: 'Phòng 3D & Xuất' },
+  { key: 'settings', label: 'Cài đặt' },
 ]
-
-const PUBLIC_TABS: Array<{ key: PublicTabKey; label: string }> = [
-  { key: 'lookup', label: 'Tra cứu lịch' },
-  { key: 'classroom3d', label: 'Phòng thi 3D' },
-  { key: 'diagrams', label: 'Luồng trùng lịch' },
-]
-
-const SECRET_UNLOCK_PHRASE = 'examadmin'
 
 const PRESET_DEFAULT_BRIGHTNESS: Record<StudioPreset, number> = {
   morning: 78,
@@ -122,21 +118,25 @@ export function App() {
     getInitialBrightness(getInitialPreset()),
   )
 
-  // Public view vs hidden OTP-authenticated Admin mode
-  const [publicRole, setPublicRole] = useState<PublicRoleMode>('student')
-  const [publicTab, setPublicTab] = useState<PublicTabKey>('lookup')
-  const [adminAuthenticated, setAdminAuthenticated] = useState(false)
-  const [adminMaskedEmail, setAdminMaskedEmail] = useState<string | null>(null)
-  const [adminModalOpen, setAdminModalOpen] = useState(false)
-  const [activeAdminTab, setActiveAdminTab] = useState<AdminTabKey>('dashboard')
+  // Clean 2-role state: Student (default) vs Verified Teacher
+  const [teacherSession, setTeacherSession] = useState<TeacherSessionInfo | null>(null)
+  const [teacherAuthOpen, setTeacherAuthOpen] = useState(false)
+  const [teacherPreviewStudent, setTeacherPreviewStudent] = useState(false)
+  const [teacherTab, setTeacherTab] = useState<TeacherTabKey>('allocate')
+  const [pendingProofCount, setPendingProofCount] = useState(0)
 
-  // Focused 3D classroom jump target from Student/Lecturer lookup
-  const [focusRoomId, setFocusRoomId] = useState<string | null>(null)
-  const [focusStudentCode, setFocusStudentCode] = useState<string | null>(null)
+  // Focused privacy-masked 3D seat view opened from a Student's own exam card
+  const [studentRoomFocus, setStudentRoomFocus] = useState<{
+    roomId: string
+    studentCode: string
+  } | null>(null)
 
   const [guideOpen, setGuideOpen] = useState(false)
   const [run, setRun] = useState<RunStatusResponse>(MOCK_RUN)
+  const [publishedRunId, setPublishedRunId] = useState<string | null>(null)
   const [isMock, setIsMock] = useState(true)
+  const [flowData, setFlowData] = useState<FlowDiagramResponse | null>(null)
+  const [flowLoading, setFlowLoading] = useState(false)
   const [graphPreview, setGraphPreview] = useState<ConflictGraphPreview | null>(null)
   const [minWeight, setMinWeight] = useState(1)
   const [algorithm, setAlgorithm] = useState<ColoringAlgorithm>('sa_kempe')
@@ -145,15 +145,7 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
 
-  // File upload form state (Admin only)
-  const [uploadFormat, setUploadFormat] = useState<'toronto' | 'itc2007' | 'csv' | 'xlsx'>('xlsx')
-  const [anonymizeUpload, setAnonymizeUpload] = useState(true)
-  const [primaryFile, setPrimaryFile] = useState<File | null>(null)
-  const [secondaryFile, setSecondaryFile] = useState<File | null>(null)
-
-  // Hidden Admin unlock refs (5x logo click OR typing secret phrase outside inputs)
-  const logoClicksRef = useRef<number[]>([])
-  const keyBufferRef = useRef('')
+  const isTeacherWorkspace = Boolean(teacherSession) && !teacherPreviewStudent
 
   useEffect(() => {
     document.documentElement.dataset.theme = preset
@@ -173,252 +165,199 @@ export function App() {
     }
   }, [brightness])
 
-  // Load startup read-only public run immediately so students & teachers can look up right away
+  // Load minimal public active run metadata on startup (Student-safe)
   useEffect(() => {
     let active = true
     void getPublicActiveRun()
       .then((data) => {
         if (!active) return
         setRun(data)
+        setPublishedRunId(data.run_id)
         setIsMock(false)
-        if (data.coloring?.num_slots_used) {
-          setMaxSlots(Math.max(12, data.coloring.num_slots_used))
-        }
       })
       .catch(() => {
-        // Keep fallback mock display if server is still warming up
+        // Keep mock placeholder until server responds
       })
     return () => {
       active = false
     }
   }, [])
 
-  // Hidden keyboard sequence unlock: type "examadmin" outside inputs
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      const tag = target?.tagName?.toLowerCase()
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
-        return
-      }
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const next = (keyBufferRef.current + e.key.toLowerCase()).slice(-SECRET_UNLOCK_PHRASE.length)
-        keyBufferRef.current = next
-        if (next === SECRET_UNLOCK_PHRASE) {
-          keyBufferRef.current = ''
-          setAdminModalOpen(true)
-        }
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  const handleLogoClick = () => {
-    const now = Date.now()
-    const recent = logoClicksRef.current.filter((t) => now - t < 2500)
-    recent.push(now)
-    logoClicksRef.current = recent
-    if (recent.length >= 5) {
-      logoClicksRef.current = []
-      setAdminModalOpen(true)
-    }
+  const handleSelectPreset = (nextPreset: StudioPreset) => {
+    setPreset(nextPreset)
+    setBrightness(PRESET_DEFAULT_BRIGHTNESS[nextPreset])
   }
+
+  const refreshFlow = useCallback(async (runId: string) => {
+    setFlowLoading(true)
+    try {
+      const data = await getFlowDiagrams(runId)
+      setFlowData(data)
+    } catch {
+      setFlowData(null)
+    } finally {
+      setFlowLoading(false)
+    }
+  }, [])
 
   const refreshGraph = useCallback(async (runId: string, weight: number) => {
     try {
-      const preview = await getConflictGraph(runId, weight, 48)
-      setGraphPreview(preview)
+      const data = await getConflictGraph(runId, weight)
+      setGraphPreview(data)
     } catch {
-      // Keep existing preview if graph fetch fails transiently
+      setGraphPreview(null)
     }
   }, [])
 
-  useEffect(() => {
-    if (!isMock && adminAuthenticated) {
-      void refreshGraph(run.run_id, minWeight)
-    } else if (!adminAuthenticated) {
-      setGraphPreview(null)
+  const refreshPendingProofs = useCallback(async () => {
+    try {
+      const queue = await fetchProofQueue()
+      setPendingProofCount(queue.pending_count)
+    } catch {
+      // ignore if unauthenticated
     }
-  }, [isMock, adminAuthenticated, run.run_id, minWeight, refreshGraph])
+  }, [])
 
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
-
-  const handleSelectPreset = (nextPreset: StudioPreset, defaultBrightness: number) => {
-    setPreset(nextPreset)
-    setBrightness(defaultBrightness)
-  }
-
-  const handleOpen3DRoom = (roomId: string, studentCode?: string | null) => {
-    setFocusRoomId(roomId)
-    setFocusStudentCode(studentCode ?? null)
-    if (adminAuthenticated) {
-      setActiveAdminTab('rooms')
-    } else {
-      setPublicTab('classroom3d')
-    }
-    scrollToSection('workspace')
-  }
-
-  const handleLoadPublicRun = async () => {
-    setBusy(true)
+  const handleTeacherAuthenticated = async (
+    session: TeacherSessionInfo,
+    options?: { openSettings?: boolean },
+  ) => {
+    setTeacherSession(session)
+    setTeacherPreviewStudent(false)
+    setStudentRoomFocus(null)
+    setTeacherTab(options?.openSettings ? 'settings' : 'allocate')
     setErrorBanner(null)
     try {
-      const data = await getPublicActiveRun()
-      setRun(data)
+      const fullRun = await getPublicActiveRun()
+      setRun(fullRun)
+      setPublishedRunId(fullRun.run_id)
       setIsMock(false)
-      if (adminAuthenticated) {
-        await refreshGraph(data.run_id, minWeight)
-      }
-    } catch (err) {
-      setErrorBanner(formatFriendlyError(err, 'Không tải được dữ liệu lịch thi công khai.'))
-    } finally {
-      setBusy(false)
+      await Promise.all([
+        refreshFlow(fullRun.run_id),
+        refreshGraph(fullRun.run_id, minWeight),
+        refreshPendingProofs(),
+      ])
+    } catch {
+      void refreshPendingProofs()
     }
   }
 
-  const handleAdminLogout = async () => {
-    await logoutAdminSession()
-    setAdminAuthenticated(false)
-    setAdminMaskedEmail(null)
+  const handleTeacherLogout = async () => {
+    await logoutTeacherSession()
+    setTeacherSession(null)
+    setTeacherPreviewStudent(false)
+    setFlowData(null)
     setGraphPreview(null)
-    setPublicTab('lookup')
-    setErrorBanner(null)
+    setStudentRoomFocus(null)
+    setPendingProofCount(0)
+    try {
+      const publicMeta = await getPublicActiveRun()
+      setRun(publicMeta)
+      setPublishedRunId(publicMeta.run_id)
+      setIsMock(false)
+    } catch {
+      // ignore
+    }
   }
 
-  // Admin-only handlers (server enforces Bearer OTP session token)
-  const handleLoadDemo = async (presetName: 'small' | 'vju', shouldScroll = false) => {
-    if (!adminAuthenticated) return
+  const handleAllocated = (res: AutoAllocateResponse) => {
+    setRun(res.run)
+    setFlowData(res.flow_diagrams)
+    setIsMock(false)
+    setPreassignedSlots({})
+    void refreshGraph(res.run.run_id, minWeight)
+  }
+
+  const handleLoadSampleRun = async (presetName: 'small' | 'vju') => {
+    if (!teacherSession) return
     setBusy(true)
     setErrorBanner(null)
     try {
       const created = await createDemoRun(presetName, 42)
-      setIsMock(false)
-      setPreassignedSlots({})
-      const targetMaxSlots = presetName === 'vju' ? 28 : 18
-      setMaxSlots(targetMaxSlots)
       const scheduled = await scheduleRun(created.run_id, {
-        algorithm,
-        max_slots: targetMaxSlots,
+        algorithm: 'sa_kempe',
+        max_slots: presetName === 'vju' ? 30 : 21,
         slots_per_day: 3,
         seed: 42,
         preassigned_slots: {},
       })
-      const roomRes = await allocateRooms(created.run_id)
-      const invRes = await assignInvigilators(created.run_id)
-      setRun({
+      const rooms = await allocateRooms(created.run_id)
+      const invs = await assignInvigilators(created.run_id)
+      const merged: RunStatusResponse = {
         ...scheduled,
-        room_allocation: roomRes,
-        invigilators: invRes,
-      })
-      await refreshGraph(created.run_id, minWeight)
-      if (shouldScroll) scrollToSection('workspace')
-    } catch (err) {
-      setErrorBanner(formatFriendlyError(err, 'Không tải được dữ liệu dùng thử. Vui lòng thử lại.'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleUpload = async () => {
-    if (!adminAuthenticated) return
-    if (!primaryFile) {
-      setErrorBanner('Bạn chưa chọn tệp danh sách thi. Hãy chọn tệp từ máy tính rồi bấm "Tải tệp lên".')
-      return
-    }
-    setBusy(true)
-    setErrorBanner(null)
-    try {
-      const created = await uploadDatasetFiles({
-        format: uploadFormat,
-        name: primaryFile.name.replace(/\.[^.]+$/, ''),
-        numSlots: maxSlots,
-        slotsPerDay: 3,
-        anonymize: anonymizeUpload,
-        primaryFile,
-        secondaryFile,
-      })
+        room_allocation: rooms,
+        invigilators: invs,
+        status: 'completed',
+      }
+      setRun(merged)
+      setPublishedRunId(created.run_id)
       setIsMock(false)
       setPreassignedSlots({})
-      setRun(created)
-      await refreshGraph(created.run_id, minWeight)
+      await Promise.all([refreshFlow(created.run_id), refreshGraph(created.run_id, minWeight)])
     } catch (err) {
-      setErrorBanner(
-        formatFriendlyError(
-          err,
-          'Tệp tải lên chưa đúng định dạng. Vui lòng kiểm tra lại cột môn thi / mã sinh viên.',
-        ),
-      )
+      setErrorBanner(formatFriendlyError(err, 'Không nạp được bộ dữ liệu mẫu.'))
     } finally {
       setBusy(false)
     }
   }
 
-  const handleRunSchedule = async (overrideLocks?: Record<string, number>) => {
-    if (!adminAuthenticated || isMock) return
-    const locksToUse = overrideLocks ?? preassignedSlots
+  const handleSchedule = async () => {
+    if (!teacherSession || isMock) return
     setBusy(true)
     setErrorBanner(null)
     try {
-      const updated = await scheduleRun(run.run_id, {
+      const res = await scheduleRun(run.run_id, {
         algorithm,
         max_slots: maxSlots,
-        slots_per_day: 3,
+        slots_per_day: run.slots_per_day ?? 3,
         seed: 42,
-        preassigned_slots: locksToUse,
+        preassigned_slots: preassignedSlots,
       })
-      setRun(updated)
-      await refreshGraph(run.run_id, minWeight)
+      setRun(res)
+      await Promise.all([refreshFlow(run.run_id), refreshGraph(run.run_id, minWeight)])
     } catch (err) {
-      setErrorBanner(
-        formatFriendlyError(
-          err,
-          'Không xếp vừa số ca hiện tại. Hãy thử tăng "Số ca tối đa" hoặc mở khóa bớt môn thi.',
-        ),
-      )
+      setErrorBanner(formatFriendlyError(err, 'Không thể xếp lại lịch thi lúc này.'))
     } finally {
       setBusy(false)
     }
   }
 
-  const handleToggleLock = (examId: string, slotId: number) => {
-    setPreassignedSlots((prev) => {
-      const next = { ...prev }
-      if (next[examId] !== undefined) delete next[examId]
-      else next[examId] = slotId
-      return next
-    })
-  }
-
-  const handleMoveExam = (examId: string, targetSlotId: number) => {
-    const nextLocks = { ...preassignedSlots, [examId]: targetSlotId }
-    setPreassignedSlots(nextLocks)
-    if (adminAuthenticated && !isMock) {
-      void handleRunSchedule(nextLocks)
+  const handleReassignExam = async (examId: string, nextSlot: number) => {
+    if (!teacherSession || isMock) return
+    const nextPre = { ...preassignedSlots, [examId]: nextSlot }
+    setPreassignedSlots(nextPre)
+    setBusy(true)
+    setErrorBanner(null)
+    try {
+      const res = await scheduleRun(run.run_id, {
+        algorithm,
+        max_slots: Math.max(maxSlots, nextSlot + 1),
+        slots_per_day: run.slots_per_day ?? 3,
+        seed: 42,
+        preassigned_slots: nextPre,
+      })
+      setRun(res)
+      await Promise.all([refreshFlow(run.run_id), refreshGraph(run.run_id, minWeight)])
+    } catch (err) {
+      setErrorBanner(formatFriendlyError(err, 'Không chuyển được ca thi cho môn đã chọn.'))
+    } finally {
+      setBusy(false)
     }
   }
 
-  const handleRescheduleMpp = async (
-    blockedSlots: number[],
-    disruptedExams: string[],
-  ): Promise<PerturbationResponse | null> => {
-    if (!adminAuthenticated || isMock) return null
+  const handleMppReschedule = async (blockedSlots: number[]): Promise<PerturbationResponse | null> => {
+    if (!teacherSession || isMock) return null
     setBusy(true)
     setErrorBanner(null)
     try {
       const res = await rescheduleMpp(run.run_id, {
-        blocked_slots: blockedSlots,
-        disrupted_exam_ids: disruptedExams,
+        disrupted_exam_ids: [],
         unavailable_room_ids: [],
+        blocked_slots: blockedSlots,
         seed: 42,
       })
       setRun((prev) => ({ ...prev, coloring: res.new_coloring }))
-      await refreshGraph(run.run_id, minWeight)
+      await Promise.all([refreshFlow(run.run_id), refreshGraph(run.run_id, minWeight)])
       return res
     } catch (err) {
       setErrorBanner(
@@ -431,141 +370,195 @@ export function App() {
   }
 
   const handleAllocateRooms = async () => {
-    if (!adminAuthenticated || isMock) return
+    if (!teacherSession || isMock) return
     setBusy(true)
     setErrorBanner(null)
     try {
       const res = await allocateRooms(run.run_id)
-      setRun((prev) => ({ ...prev, room_allocation: res }))
+      const latest = await getRun(run.run_id)
+      setRun({ ...latest, room_allocation: res })
+      await refreshFlow(run.run_id)
     } catch (err) {
-      setErrorBanner(
-        formatFriendlyError(err, 'Không thể chia phòng tự động. Hãy kiểm tra lại lịch thi trước.'),
-      )
+      setErrorBanner(formatFriendlyError(err, 'Không thể chia phòng tự động lúc này.'))
     } finally {
       setBusy(false)
     }
   }
 
   const handleAssignInvigilators = async () => {
-    if (!adminAuthenticated || isMock) return
+    if (!teacherSession || isMock) return
     setBusy(true)
     setErrorBanner(null)
     try {
       const res = await assignInvigilators(run.run_id)
       setRun((prev) => ({ ...prev, invigilators: res }))
+      await refreshFlow(run.run_id)
     } catch (err) {
-      setErrorBanner(
-        formatFriendlyError(err, 'Không thể phân công giám thị lúc này. Hãy chia phòng thi trước.'),
-      )
+      setErrorBanner(formatFriendlyError(err, 'Không thể phân công giám thị lúc này.'))
     } finally {
       setBusy(false)
     }
+  }
+
+  const handleOpenStudent3DRoom = (roomId: string, studentCode?: string | null) => {
+    if (!studentCode) return
+    setStudentRoomFocus({ roomId, studentCode })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <div className="relative min-h-screen bg-canvas text-ink-primary transition-colors duration-300">
       <StudioAtmosphere preset={preset} brightness={brightness} />
 
-      {/* Strict 3-Zone Top Bar with Centered Pill Navigation — Logo doubles as silent 5-click Admin trigger */}
+      {/* Clean 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 border-b border-hairline/70 bg-canvas/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6 sm:gap-8">
+          {/* Zone 1: Brand wordmark (no hidden triggers) */}
           <button
             type="button"
-            onClick={handleLogoClick}
+            onClick={() => {
+              setStudentRoomFocus(null)
+              if (isTeacherWorkspace) setTeacherTab('allocate')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
             aria-label="ExamSched"
             className="whitespace-nowrap shrink-0 select-none bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/70 focus-visible:rounded-lg"
           >
             <BrandLogo variant="full" size={30} />
           </button>
 
-          <nav
-            aria-label="Điều hướng chính"
-            className="flex items-center gap-1 overflow-x-auto rounded-full border border-hairline bg-canvas-soft/80 p-1"
-          >
-            {adminAuthenticated
-              ? ADMIN_TABS.map((tab) => {
-                  const active = activeAdminTab === tab.key
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => {
-                        setActiveAdminTab(tab.key)
-                        scrollToSection('workspace')
-                      }}
-                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
-                        active
-                          ? 'bg-ink-primary text-canvas'
-                          : 'text-ink-secondary hover:text-ink-primary'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })
-              : PUBLIC_TABS.map((tab) => {
-                  const active = publicTab === tab.key
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => {
-                        setPublicTab(tab.key)
-                        scrollToSection('workspace')
-                      }}
-                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
-                        active
-                          ? 'bg-ink-primary text-canvas'
-                          : 'text-ink-secondary hover:text-ink-primary'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
-          </nav>
-
-          <div className="flex shrink-0 items-center">
-            <button
-              type="button"
-              onClick={() => setGuideOpen(true)}
-              aria-expanded={guideOpen}
-              className="studio-tile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline-strong bg-canvas-soft/75 px-4 py-1.5 text-xs sm:text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary"
+          {/* Zone 2: Navigation strictly scoped to current role */}
+          {isTeacherWorkspace ? (
+            <nav
+              aria-label="Điều hướng Giáo viên"
+              className="flex items-center gap-1 overflow-x-auto rounded-full border border-hairline bg-canvas-soft/80 p-1"
             >
-              <HelpCircle
-                className="h-3.5 w-3.5 shrink-0 text-accent-primary"
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-              <span>Hướng dẫn</span>
-            </button>
+              {TEACHER_TABS.map((tab) => {
+                const active = teacherTab === tab.key
+                const showBadge = tab.key === 'settings' && pendingProofCount > 0
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setTeacherTab(tab.key)
+                      if (tab.key === 'settings') void refreshPendingProofs()
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-ink-primary text-canvas'
+                        : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {showBadge && (
+                      <span
+                        className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold tabular-nums ${
+                          active
+                            ? 'bg-accent-primary text-accent-on-primary'
+                            : 'bg-accent-primary/20 text-accent-primary'
+                        }`}
+                      >
+                        {pendingProofCount}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </nav>
+          ) : (
+            <nav
+              aria-label="Điều hướng Sinh viên"
+              className="hidden items-center gap-6 text-sm font-medium text-ink-secondary sm:flex"
+            >
+              <button
+                type="button"
+                onClick={() => setStudentRoomFocus(null)}
+                className="transition-colors hover:text-ink-primary whitespace-nowrap shrink-0"
+              >
+                Tra cứu cá nhân
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="transition-colors hover:text-ink-primary whitespace-nowrap shrink-0"
+              >
+                Hướng dẫn
+              </button>
+            </nav>
+          )}
+
+          {/* Zone 3: Single primary action */}
+          <div className="flex shrink-0 items-center gap-2">
+            {isTeacherWorkspace ? (
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                aria-expanded={guideOpen}
+                className="studio-tile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline-strong bg-canvas-soft/75 px-4 py-1.5 text-xs sm:text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary"
+              >
+                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
+                <span>Hướng dẫn</span>
+              </button>
+            ) : teacherSession ? (
+              <button
+                type="button"
+                onClick={() => setTeacherPreviewStudent(false)}
+                className="studio-tile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-primary px-4 py-1.5 text-xs sm:text-sm font-semibold text-accent-on-primary hover:opacity-90"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Về Cổng Giáo viên</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTeacherAuthOpen(true)}
+                className="studio-tile inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-hairline-strong bg-canvas-soft/80 px-4 py-1.5 text-xs sm:text-sm font-semibold text-ink-primary hover:border-accent-primary hover:text-accent-primary"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
+                <span>Cổng Giáo viên</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Main Interactive Workspace */}
-      <main id="workspace" className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 pb-12 pt-5">
-        {/* Compact utility strip for non-lookup views & Admin mode */}
-        {(adminAuthenticated || publicTab !== 'lookup') && (
+      {/* Main Content */}
+      <main id="workspace" className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 pb-14 pt-5">
+        {/* Verified Teacher session strip */}
+        {isTeacherWorkspace && teacherSession && (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {adminAuthenticated ? (
-              <div className="inline-flex flex-wrap items-center gap-3 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-4 py-1.5 text-xs text-ink-primary">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
-                  Phiên Quản trị đã xác thực ({adminMaskedEmail ?? 'Admin'})
+            <div className="inline-flex flex-wrap items-center gap-3 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-4 py-1.5 text-xs text-ink-primary">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
+                <span>
+                  {teacherSession.method === 'demo'
+                    ? 'Chế độ Demo — Giáo viên'
+                    : `Giáo viên (${teacherSession.emailMasked})`}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void handleAdminLogout()}
-                  className="inline-flex items-center gap-1 font-semibold text-accent-focal hover:underline whitespace-nowrap"
-                >
-                  <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                  Đăng xuất &amp; Ẩn Quản trị
-                </button>
-              </div>
-            ) : (
-              <div />
-            )}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setStudentRoomFocus(null)
+                  setTeacherPreviewStudent(true)
+                }}
+                className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink-primary whitespace-nowrap"
+              >
+                <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>Xem góc nhìn SV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleTeacherLogout()}
+                className="inline-flex items-center gap-1 font-semibold text-accent-focal hover:underline whitespace-nowrap"
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+
             <StudioLightingPanel
               preset={preset}
               brightness={brightness}
@@ -574,6 +567,7 @@ export function App() {
             />
           </div>
         )}
+
         {errorBanner && (
           <div
             role="alert"
@@ -581,9 +575,7 @@ export function App() {
           >
             <span className="inline-flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-              <span>
-                <strong>Lưu ý:</strong> {errorBanner}
-              </span>
+              <span>{errorBanner}</span>
             </span>
             <button
               type="button"
@@ -596,19 +588,52 @@ export function App() {
           </div>
         )}
 
-        {/* Public Mode: Lookup, 3D Classroom, or Design-Diagram Conflict Flows */}
-        {!adminAuthenticated && (
-          <div className="space-y-6">
-            {publicTab === 'lookup' && (
+        {/* STUDENT VIEW (Default) — strictly personal schedule & anonymized own-seat 3D */}
+        {!isTeacherWorkspace && (
+          <>
+            {studentRoomFocus && !isMock ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStudentRoomFocus(null)}
+                    className="studio-tile inline-flex items-center gap-1.5 rounded-full border border-hairline-strong bg-canvas-soft/80 px-4 py-2 text-xs font-semibold text-ink-primary hover:border-accent-primary"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                    <span>Quay lại lịch thi của tôi</span>
+                  </button>
+                  <StudioLightingPanel
+                    preset={preset}
+                    brightness={brightness}
+                    onSelectPreset={handleSelectPreset}
+                    onChangeBrightness={setBrightness}
+                  />
+                </div>
+                <Suspense
+                  fallback={
+                    <div className="studio-glass flex h-72 items-center justify-center rounded-2xl border border-hairline bg-canvas-soft/75 text-sm text-ink-secondary">
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.8} aria-hidden="true" />
+                      Đang mở vị trí ngồi của bạn...
+                    </div>
+                  }
+                >
+                  <Classroom3DView
+                    runId={run.run_id}
+                    preset={preset}
+                    isAdmin={false}
+                    initialRoomId={studentRoomFocus.roomId}
+                    highlightStudentCode={studentRoomFocus.studentCode}
+                    slotsPerDay={run.slots_per_day ?? 3}
+                  />
+                </Suspense>
+              </div>
+            ) : (
               <RolePortal
-                role={publicRole}
-                onRoleChange={setPublicRole}
                 runId={run.run_id}
                 datasetName={run.dataset_name}
+                isDemo={Boolean(run.is_demo)}
                 isMock={isMock}
-                onLoadQuickDemo={() => void handleLoadPublicRun()}
-                onOpen3DRoom={handleOpen3DRoom}
-                busy={busy}
+                onOpen3DRoom={handleOpenStudent3DRoom}
                 lightingControl={
                   <StudioLightingPanel
                     preset={preset}
@@ -619,330 +644,181 @@ export function App() {
                 }
               />
             )}
-
-            {publicTab === 'classroom3d' && (
-              <Suspense
-                fallback={
-                  <div className="rounded-2xl border border-hairline bg-canvas-soft/75 p-6 text-xs text-ink-secondary">
-                    Đang tải sơ đồ phòng thi 3D...
-                  </div>
-                }
-              >
-                <Classroom3DView
-                  runId={run.run_id}
-                  preset={preset}
-                  isAdmin={false}
-                  initialRoomId={focusRoomId}
-                  highlightStudentCode={focusStudentCode}
-                  slotsPerDay={3}
-                />
-              </Suspense>
-            )}
-
-            {publicTab === 'diagrams' && (
-              <FlowDiagramBoard runId={run.run_id} slotsPerDay={3} />
-            )}
-          </div>
+          </>
         )}
 
-        {/* Hidden Admin Mode (Unlocked ONLY after OTP verification) */}
-        {adminAuthenticated && (
-          <>
-            <section
-              id="upload-panel"
-              className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-5 space-y-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="text-sm text-ink-secondary">
-                  Đang quản trị bộ dữ liệu:{' '}
-                  <strong className="font-mono text-ink-primary">{run.dataset_name}</strong>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleLoadDemo('small')}
-                    className="studio-tile inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
-                  >
-                    <Layers className="h-3.5 w-3.5 shrink-0 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
-                    Tạo mẫu 24 môn
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleLoadDemo('vju')}
-                    className="studio-tile inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
-                  >
-                    <Database className="h-3.5 w-3.5 shrink-0 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
-                    Tạo mẫu lớn 450 môn
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid gap-4 border-t border-hairline pt-4 lg:grid-cols-[1.35fr_1fr] lg:items-end">
-                <div className="space-y-2.5">
-                  <p className="text-xs font-medium text-ink-secondary">
-                    Tải tệp danh sách thi từ máy tính
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <select
-                      aria-label="Định dạng tệp tải lên"
-                      value={uploadFormat}
-                      onChange={(e) =>
-                        setUploadFormat(e.target.value as 'toronto' | 'itc2007' | 'csv' | 'xlsx')
-                      }
-                      className="h-10 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-sm leading-normal text-ink-primary"
-                    >
-                      <option value="xlsx">Bảng Excel (.xlsx)</option>
-                      <option value="csv">Tệp CSV (danh sách thi + phòng)</option>
-                      <option value="toronto">Định dạng trường học (.crs + .stu)</option>
-                      <option value="itc2007">Định dạng chuẩn (.exam)</option>
-                    </select>
-
-                    <label className="studio-tile inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs text-ink-secondary hover:border-accent-primary hover:text-ink-primary">
-                      <FileUp className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-                      <span className="max-w-[160px] truncate font-medium text-ink-primary">
-                        {primaryFile ? primaryFile.name : 'Chọn tệp chính...'}
-                      </span>
-                      <input
-                        type="file"
-                        className="sr-only"
-                        onChange={(e) => setPrimaryFile(e.target.files?.[0] ?? null)}
-                      />
-                    </label>
-
-                    {(uploadFormat === 'toronto' || uploadFormat === 'csv') && (
-                      <label className="studio-tile inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-xs text-ink-secondary hover:border-accent-primary hover:text-ink-primary">
-                        <FileUp className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-                        <span className="max-w-[160px] truncate font-medium text-ink-primary">
-                          {secondaryFile ? secondaryFile.name : 'Tệp phòng / .stu...'}
-                        </span>
-                        <input
-                          type="file"
-                          className="sr-only"
-                          onChange={(e) => setSecondaryFile(e.target.files?.[0] ?? null)}
-                        />
-                      </label>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleUpload()}
-                      className="studio-tile inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline-strong bg-canvas/80 px-3.5 text-sm font-medium text-ink-primary hover:border-accent-primary hover:text-accent-primary disabled:opacity-50"
-                    >
-                      <Upload className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      Tải tệp lên
-                    </button>
-                  </div>
-
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
-                    <input
-                      type="checkbox"
-                      checked={anonymizeUpload}
-                      onChange={(e) => setAnonymizeUpload(e.target.checked)}
-                      className="rounded border-hairline-strong text-accent-primary accent-accent-primary"
-                    />
-                    <span>Tự động che tên &amp; mã cá nhân (khuyên dùng để bảo mật)</span>
-                  </label>
-                </div>
-
-                <div className="space-y-2.5 lg:border-l lg:border-hairline lg:pl-5">
-                  <p className="text-xs font-medium text-ink-secondary">
-                    Tùy chỉnh cách xếp lịch thi
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <select
-                      aria-label="Cách xếp lịch thi"
-                      value={algorithm}
-                      onChange={(e) => setAlgorithm(e.target.value as ColoringAlgorithm)}
-                      className="h-10 min-w-[190px] flex-1 rounded-lg border border-hairline-strong bg-canvas/80 px-3 text-sm leading-normal text-ink-primary"
-                    >
-                      <option value="sa_kempe">Tối ưu nhất (giảm thi sát giờ)</option>
-                      <option value="dsatur">Xếp nhanh tức thì</option>
-                      <option value="welsh_powell">Xếp cơ bản theo thứ tự</option>
-                      <option value="exact_bnb">Tìm lời giải chuẩn tuyệt đối (bộ nhỏ)</option>
-                    </select>
-
-                    <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-secondary">
-                      <span>Số ca tối đa:</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={80}
-                        value={maxSlots}
-                        onChange={(e) => setMaxSlots(Number(e.target.value))}
-                        className="h-10 w-16 rounded-lg border border-hairline-strong bg-canvas/80 px-2.5 text-right font-mono text-sm leading-normal tabular-nums text-ink-primary"
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      disabled={busy || isMock}
-                      onClick={() => void handleRunSchedule()}
-                      className="studio-tile inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-primary px-4 text-sm font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
-                    >
-                      {busy ? (
-                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
-                      ) : (
-                        <Play className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                      )}
-                      {busy ? 'Đang xếp lịch...' : 'Bắt đầu xếp lịch thi'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {run.coloring?.exceeded_max_slots && run.coloring.warning_message && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-accent-focal/50 bg-accent-focal/10 px-4 py-2.5 text-xs text-accent-focal"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                  <span>
-                    <strong>Cảnh báo giới hạn số ca:</strong> {run.coloring.warning_message}
-                  </span>
-                </div>
-              )}
-            </section>
-
-            {activeAdminTab === 'dashboard' && (
-              <section className="space-y-6">
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-                  <MetricCard
-                    label="Tổng số môn thi"
-                    value={String(run.graph_stats.num_exams)}
-                    hint="Môn cần xếp lịch"
-                  />
-                  <MetricCard
-                    label="Tổng số sinh viên"
-                    value={run.graph_stats.num_students.toLocaleString()}
-                    hint="Thí sinh tham gia"
-                  />
-                  <MetricCard
-                    label="Cặp môn trùng SV"
-                    value={run.graph_stats.num_edges.toLocaleString()}
-                    hint="Không thi cùng ca"
-                  />
-                  <MetricCard
-                    label="Môn trùng nhiều nhất"
-                    value={`${run.graph_stats.max_degree} môn`}
-                    hint="Số môn đụng độ"
-                  />
-                  <MetricCard
-                    label="Tỷ lệ trùng lịch"
-                    value={`${(run.graph_stats.density * 100).toFixed(1)}%`}
-                    hint="Mức độ dày đặc"
-                  />
-                </div>
-
-                <FlowDiagramBoard runId={run.run_id} slotsPerDay={3} compact />
-
-                <ConflictGraphView
-                  graph={graphPreview}
-                  minWeight={minWeight}
-                  onMinWeightChange={setMinWeight}
-                  busy={busy}
-                />
-              </section>
-            )}
-
-            {activeAdminTab === 'schedule' && (
-              <ScheduleMatrix
-                coloring={run.coloring}
-                slotsPerDay={3}
-                preassignedSlots={preassignedSlots}
-                onToggleLock={handleToggleLock}
-                onMoveExam={handleMoveExam}
-                onRescheduleMpp={handleRescheduleMpp}
-                busy={busy}
+        {/* VERIFIED TEACHER WORKSPACE */}
+        {isTeacherWorkspace && (
+          <div className="space-y-6">
+            {teacherTab === 'allocate' && (
+              <TeacherAllocationStudio
+                run={run}
+                flowData={flowData}
+                flowLoading={flowLoading}
+                isPublished={publishedRunId === run.run_id}
+                onAllocated={handleAllocated}
+                onPublished={(id) => setPublishedRunId(id)}
+                onLoadSampleRun={(p) => void handleLoadSampleRun(p)}
+                onOpen3DRooms={() => setTeacherTab('rooms')}
+                busyOuter={busy}
               />
             )}
 
-            {activeAdminTab === 'rooms' && (
+            {teacherTab === 'conflicts' && (
               <div className="space-y-6">
-                <Suspense
-                  fallback={
-                    <div className="rounded-2xl border border-hairline bg-canvas-soft/75 p-6 text-xs text-ink-secondary">
-                      Đang tải sơ đồ phòng thi 3D...
-                    </div>
+                <div className="studio-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-canvas-soft/75 px-5 py-3.5">
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <label className="inline-flex items-center gap-2 text-ink-secondary">
+                      <span>Cách xếp ca</span>
+                      <select
+                        value={algorithm}
+                        onChange={(e) => setAlgorithm(e.target.value as ColoringAlgorithm)}
+                        className="h-8 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink-primary"
+                      >
+                        <option value="sa_kempe">Tối ưu nhất (SA-Kempe)</option>
+                        <option value="dsatur">Nhanh &amp; cân bằng (DSATUR)</option>
+                        <option value="welsh_powell">Cơ bản (Welsh-Powell)</option>
+                        <option value="exact_bnb">Chính xác tuyệt đối (nhỏ)</option>
+                      </select>
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-ink-secondary">
+                      <span>Số ca tối đa</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={90}
+                        value={maxSlots}
+                        onChange={(e) => setMaxSlots(Math.max(1, Math.min(90, Number(e.target.value) || 20)))}
+                        className="h-8 w-16 rounded-lg border border-hairline-strong bg-canvas px-2 font-mono text-xs tabular-nums text-ink-primary"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || isMock}
+                    onClick={() => void handleSchedule()}
+                    className="studio-tile inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-primary px-4 text-xs font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50"
+                  >
+                    {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} aria-hidden="true" />}
+                    <span>Xếp lại lịch thi</span>
+                  </button>
+                </div>
+
+                <ScheduleMatrix
+                  coloring={run.coloring}
+                  slotsPerDay={run.slots_per_day ?? 3}
+                  preassignedSlots={preassignedSlots}
+                  onToggleLock={(eid, slot) =>
+                    setPreassignedSlots((prev) => {
+                      const next = { ...prev }
+                      if (next[eid] === slot) delete next[eid]
+                      else next[eid] = slot
+                      return next
+                    })
                   }
-                >
-                  <Classroom3DView
-                    runId={run.run_id}
-                    preset={preset}
-                    isAdmin
-                    initialRoomId={focusRoomId}
-                    highlightStudentCode={focusStudentCode}
-                    slotsPerDay={3}
-                  />
-                </Suspense>
-                <MinCutAlertPanel
-                  roomAllocation={run.room_allocation}
-                  onAllocateRooms={() => void handleAllocateRooms()}
+                  onMoveExam={(eid, slot) => void handleReassignExam(eid, slot)}
+                  onRescheduleMpp={(blockedSlots, _disrupted) => handleMppReschedule(blockedSlots)}
                   busy={busy}
-                  hasColoring={run.coloring !== null && !isMock}
                 />
+
+                {!isMock && (
+                  <FlowDiagramBoard runId={run.run_id} slotsPerDay={run.slots_per_day ?? 3} compact />
+                )}
+
                 <InvigilatorTable
                   invigilators={run.invigilators}
                   onAssignInvigilators={() => void handleAssignInvigilators()}
                   busy={busy}
-                  hasRooms={run.room_allocation !== null && !isMock}
+                  hasRooms={Boolean(run.room_allocation)}
+                />
+
+                {graphPreview && (
+                  <ConflictGraphView
+                    graph={graphPreview}
+                    minWeight={minWeight}
+                    onMinWeightChange={(w) => {
+                      setMinWeight(w)
+                      if (!isMock) void refreshGraph(run.run_id, w)
+                    }}
+                  />
+                )}
+              </div>
+            )}
+
+            {teacherTab === 'rooms' && (
+              <div className="space-y-6">
+                {!isMock && (
+                  <Suspense
+                    fallback={
+                      <div className="studio-glass flex h-72 items-center justify-center rounded-2xl border border-hairline bg-canvas-soft/75 text-sm text-ink-secondary">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.8} aria-hidden="true" />
+                        Đang tải mô phỏng phòng thi 3D...
+                      </div>
+                    }
+                  >
+                    <Classroom3DView
+                      runId={run.run_id}
+                      preset={preset}
+                      isAdmin={true}
+                      slotsPerDay={run.slots_per_day ?? 3}
+                    />
+                  </Suspense>
+                )}
+
+                <MinCutAlertPanel
+                  roomAllocation={run.room_allocation}
+                  onAllocateRooms={() => void handleAllocateRooms()}
+                  busy={busy}
+                  hasColoring={Boolean(run.coloring)}
+                />
+
+                <LookupPortal
+                  runId={run.run_id}
+                  datasetName={run.dataset_name}
+                  isMock={isMock}
                 />
               </div>
             )}
 
-            {activeAdminTab === 'lookup' && (
-              <LookupPortal
-                runId={run.run_id}
-                datasetName={run.dataset_name}
-                isMock={isMock}
-                onOpen3DRoom={handleOpen3DRoom}
-              />
+            {teacherTab === 'settings' && (
+              <Suspense
+                fallback={
+                  <div className="studio-glass flex h-60 items-center justify-center rounded-2xl border border-hairline bg-canvas-soft/75 text-sm text-ink-secondary">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.8} aria-hidden="true" />
+                    Đang mở mục Cài đặt...
+                  </div>
+                }
+              >
+                <OwnerSettingsPanel
+                  onPendingCountChange={setPendingProofCount}
+                  onOpenProofSubmit={() => setTeacherAuthOpen(true)}
+                />
+              </Suspense>
             )}
-          </>
+          </div>
         )}
       </main>
+
+      <Suspense fallback={null}>
+        <TeacherAuthModal
+          open={teacherAuthOpen}
+          onClose={() => setTeacherAuthOpen(false)}
+          onAuthenticated={(session, options) => void handleTeacherAuthenticated(session, options)}
+        />
+      </Suspense>
 
       <GuideDrawer
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
+        isTeacher={Boolean(teacherSession)}
+        onOpenTeacherAuth={() => setTeacherAuthOpen(true)}
         onNavigateTab={(tab) => {
-          if (adminAuthenticated) {
-            setActiveAdminTab(tab)
-          } else {
-            setPublicTab(tab === 'rooms' ? 'classroom3d' : tab === 'dashboard' ? 'diagrams' : 'lookup')
-          }
-          scrollToSection('workspace')
+          setTeacherPreviewStudent(false)
+          setTeacherTab(tab)
+          window.scrollTo({ top: 0, behavior: 'smooth' })
         }}
       />
-
-      {adminModalOpen && (
-        <Suspense fallback={null}>
-          <AdminOtpModal
-            open={adminModalOpen}
-            onClose={() => setAdminModalOpen(false)}
-            onAuthenticated={(maskedEmail) => {
-              setAdminAuthenticated(true)
-              setAdminMaskedEmail(maskedEmail)
-              setActiveAdminTab('dashboard')
-            }}
-          />
-        </Suspense>
-      )}
     </div>
   )
 }
-
-function MetricCard({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className="studio-glass rounded-2xl border border-hairline bg-canvas-soft/75 p-4">
-      <p className="text-xs font-medium text-ink-secondary">{label}</p>
-      <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink-primary">{value}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>
-    </div>
-  )
-}
-
 export default App

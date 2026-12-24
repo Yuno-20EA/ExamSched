@@ -1,15 +1,17 @@
 import { useEffect } from 'react'
-import { ArrowRight, BookOpen, Info, Lightbulb, X } from 'lucide-react'
+import { ArrowRight, BookOpen, GraduationCap, ShieldCheck, X } from 'lucide-react'
 
-export type GuideTabKey = 'dashboard' | 'schedule' | 'rooms' | 'lookup'
+export type GuideTabKey = 'allocate' | 'conflicts' | 'rooms' | 'settings'
 
 interface Props {
   open: boolean
   onClose: () => void
+  isTeacher: boolean
+  onOpenTeacherAuth: () => void
   onNavigateTab: (tab: GuideTabKey) => void
 }
 
-const STEPS: Array<{
+const TEACHER_STEPS: Array<{
   step: string
   tab: GuideTabKey
   title: string
@@ -17,40 +19,40 @@ const STEPS: Array<{
   actionLabel: string
 }> = [
   {
-    step: 'Bước 1',
-    tab: 'dashboard',
-    title: 'Chọn dữ liệu mẫu hoặc tải tệp danh sách thi',
+    step: '1. Tự phân phòng',
+    tab: 'allocate',
+    title: 'Tải file lịch thi & sĩ số — tự chia phòng ngay',
     description:
-      'Nếu bạn mới dùng lần đầu, hãy bấm "Dùng thử bộ nhỏ (24 môn)" ở đầu trang để xem hệ thống chạy ngay. Hoặc chọn tệp Excel (.xlsx), CSV từ máy tính của bạn. Tùy chọn "Tự động che tên & mã cá nhân" được bật sẵn để bảo vệ thông tin sinh viên.',
-    actionLabel: 'Mở Bước 1: Dữ liệu',
+      'Chỉ cần chọn file Excel hoặc CSV có cột Mã môn và Số sinh viên (có sẵn file mẫu tải về). Nhập số phòng và sức chứa mặc định nếu file chưa có danh sách phòng, sau đó bấm "Tự động xếp lịch & chia phòng". Kết quả đi kèm ngay Sơ đồ luồng phòng thi & Sức chứa.',
+    actionLabel: 'Mở Tự phân phòng',
   },
   {
-    step: 'Bước 2',
-    tab: 'schedule',
-    title: 'Xếp lịch thi & Chỉnh sửa linh hoạt',
+    step: '2. Lịch & Xung đột',
+    tab: 'conflicts',
+    title: 'Kiểm tra lịch thi, cặp trùng & giám thị',
     description:
-      'Chọn cách xếp lịch (mặc định là "Tối ưu nhất — giảm thi sát giờ") rồi bấm "Bắt đầu xếp lịch thi". Bạn có thể bấm vào tên môn để khóa cố định vào ca đó, kéo thả sang ca khác, hoặc xử lý nhanh khi có ca thi bị hủy đột xuất.',
-    actionLabel: 'Mở Bước 2: Lịch thi',
+      'Xem ma trận lịch thi theo ngày/ca, lọc cặp môn có chung sinh viên, kiểm tra ca trùng của giám thị ngay tại dòng, hoặc dời ca khẩn cấp khi có phòng gặp sự cố.',
+    actionLabel: 'Mở Lịch & Xung đột',
   },
   {
-    step: 'Bước 3',
+    step: '3. Phòng 3D & Xuất',
     tab: 'rooms',
-    title: 'Chia phòng thi & Phân công giám thị',
+    title: 'Tùy chỉnh bàn ghế 3D & xuất Excel / PDF',
     description:
-      'Hệ thống tự động ghép từng môn vào phòng còn trống phù hợp sức chứa (ưu tiên phòng thuận tiện cho thí sinh cần hỗ trợ đặc biệt) và chia đều ca coi thi cho giảng viên sao cho công bằng, không trùng lịch.',
-    actionLabel: 'Mở Bước 3: Phòng & Coi thi',
+      'Mở mô phỏng phòng thi 3D để đánh dấu ghế ưu tiên hoặc khóa ghế, xuất toàn bộ lịch thi Excel/PDF và kiểm tra nhanh phiếu báo dự thi của sinh viên.',
+    actionLabel: 'Mở Phòng 3D & Xuất',
   },
   {
-    step: 'Bước 4',
-    tab: 'lookup',
-    title: 'Tra cứu cá nhân & Tải bảng Excel / PDF',
+    step: '4. Cài đặt',
+    tab: 'settings',
+    title: 'Xem tệp minh chứng & duyệt hồ sơ Giáo viên',
     description:
-      'Nhập mã sinh viên hoặc mã giảng viên để kiểm tra giờ thi, phòng thi cụ thể. Bạn có thể tải toàn bộ lịch thi dưới dạng Excel (.xlsx), báo cáo tổng hợp (.pdf) hoặc thẻ dự thi riêng cho từng sinh viên.',
-    actionLabel: 'Mở Bước 4: Tra cứu & Xuất',
+      'Mọi ảnh thẻ giảng viên hoặc giấy tờ minh chứng gửi từ Cổng Giáo viên đều hiển thị tại đây để bạn xem trực tiếp, duyệt cấp quyền hoặc thu hồi.',
+    actionLabel: 'Mở Cài đặt',
   },
 ]
 
-export function GuideDrawer({ open, onClose, onNavigateTab }: Props) {
+export function GuideDrawer({ open, onClose, isTeacher, onOpenTeacherAuth, onNavigateTab }: Props) {
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -73,28 +75,22 @@ export function GuideDrawer({ open, onClose, onNavigateTab }: Props) {
         className="fixed inset-0 bg-black/55 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
       />
-      <aside className="studio-glass relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-canvas-soft/85 shadow-2xl">
+      <aside className="studio-glass relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-canvas-soft/90 shadow-2xl">
         <div className="flex items-center justify-between border-b border-hairline px-6 py-4">
           <div className="flex items-start gap-2.5">
-            <BookOpen
-              className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
+            <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
             <div>
               <h2 id="guide-drawer-title" className="text-base font-semibold text-ink-primary">
-                Hướng dẫn sử dụng nhanh
+                Hướng dẫn sử dụng ExamSched
               </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Dành cho cán bộ đào tạo, giảng viên và sinh viên
-              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">Mô hình gọn nhẹ: Sinh viên &amp; Giáo viên</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng hướng dẫn"
-            className="inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-canvas-elevated hover:text-ink-primary whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-canvas-elevated hover:text-ink-primary whitespace-nowrap shrink-0"
           >
             <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>Esc</span>
@@ -102,76 +98,76 @@ export function GuideDrawer({ open, onClose, onNavigateTab }: Props) {
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 text-sm leading-relaxed">
-          <div className="flex items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
-            <Info
-              className="mt-0.5 h-4 w-4 shrink-0 text-accent-primary"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <div>
-              Quy trình gồm <strong>4 bước từ trái sang phải</strong>. Khi bấm{' '}
-              <strong>Dùng thử bộ nhỏ</strong> hoặc <strong>Dùng thử bộ lớn</strong>, hệ thống sẽ
-              chạy mẫu cả 4 bước để bạn xem ngay kết quả mà không cần chuẩn bị tệp.
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {STEPS.map((item) => (
-              <div
-                key={item.step}
-                className="rounded-lg border border-hairline bg-canvas-soft p-4 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-accent-primary">
-                    {item.step}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onNavigateTab(item.tab)
-                      onClose()
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-accent-primary hover:underline whitespace-nowrap shrink-0"
-                  >
-                    <span>{item.actionLabel}</span>
-                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </div>
-                <h3 className="text-sm font-semibold text-ink-primary">{item.title}</h3>
-                <p className="text-xs leading-relaxed text-ink-secondary">{item.description}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-3 border-t border-hairline pt-5">
+          {/* Student section */}
+          <div className="space-y-2.5 rounded-xl border border-hairline bg-canvas/75 p-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
-              <Lightbulb
-                className="h-4 w-4 shrink-0 text-accent-warn"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span>Mẹo thao tác thường dùng</span>
+              <GraduationCap className="h-4 w-4 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
+              <span>Dành cho Sinh viên</span>
             </h3>
-            <ul className="space-y-2.5 text-xs text-ink-secondary">
-              <li>
-                <strong className="text-ink-primary">Khóa cố định ca thi:</strong> Ở Bước 2, bấm
-                vào thẻ môn thi bất kỳ để giữ cố định môn đó trong ca hiện tại khi xếp lại lịch.
-              </li>
-              <li>
-                <strong className="text-ink-primary">Đổi ca bằng kéo thả:</strong> Kéo tên môn thi
-                từ cột ca này thả sang cột ca khác để chuyển lịch ngay lập tức.
-              </li>
-              <li>
-                <strong className="text-ink-primary">Xử lý sự cố đột xuất:</strong> Nếu có phòng
-                bị hỏng hoặc mất điện ở Ca 2, nhập số <code className="font-mono">2</code> vào ô
-                sự cố để hệ thống tự chuyển môn sang ca trống sao cho ít sinh viên bị ảnh hưởng nhất.
-              </li>
-              <li>
-                <strong className="text-ink-primary">Kiểm tra thông số chuyên sâu:</strong> Các
-                chỉ số toán học và đồ thị kiểm định nằm gọn trong nút{' '}
-                <em>"Xem chi tiết kỹ thuật"</em> ở cuối từng màn hình.
-              </li>
-            </ul>
+            <p className="text-xs leading-relaxed text-ink-secondary">
+              Chỉ cần nhập <strong>mã sinh viên</strong> ở màn hình chính để xem riêng ngày thi,
+              giờ thi, số báo danh, thêm vào lịch điện thoại (`.ics`), tải phiếu báo (`.pdf`), hoặc
+              mở sơ đồ 3D xem đúng ghế của mình. Mọi dữ liệu của thí sinh khác đều được ẩn hoàn
+              toàn.
+            </p>
+          </div>
+
+          {/* Teacher section */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
+                <span>Dành cho Giáo viên</span>
+              </h3>
+              {!isTeacher && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose()
+                    onOpenTeacherAuth()
+                  }}
+                  className="text-xs font-semibold text-accent-primary hover:underline whitespace-nowrap"
+                >
+                  Xác thực ngay →
+                </button>
+              )}
+            </div>
+            <p className="text-xs leading-relaxed text-ink-secondary">
+              Ở bản demo hiện tại, bạn có thể bấm <strong>Vào trải nghiệm ngay</strong> trong Cổng
+              Giáo viên để ra vào tự do. Ngoài ra vẫn có đủ 3 lựa chọn xác minh:{' '}
+              <strong>Đăng nhập Google</strong>, <strong>Ảnh / PDF thẻ giảng viên</strong> và{' '}
+              <strong>Minh chứng khác</strong>.
+            </p>
+
+            <div className="space-y-3">
+              {TEACHER_STEPS.map((item) => (
+                <div
+                  key={item.step}
+                  className="space-y-1.5 rounded-xl border border-hairline bg-canvas/75 p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold text-accent-primary">
+                      {item.step}
+                    </span>
+                    {isTeacher && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onNavigateTab(item.tab)
+                          onClose()
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent-primary hover:underline whitespace-nowrap shrink-0"
+                      >
+                        <span>{item.actionLabel}</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  <h4 className="text-sm font-semibold text-ink-primary">{item.title}</h4>
+                  <p className="text-xs leading-relaxed text-ink-secondary">{item.description}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </aside>

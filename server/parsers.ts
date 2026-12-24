@@ -417,3 +417,315 @@ export function parseExcelWorkbook(
     seed: 42,
   }
 }
+
+function normalizeHeaderKey(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+}
+
+function pickColIndex(headers: string[], candidates: string[]): number {
+  const normHeaders = headers.map((h) => normalizeHeaderKey(h))
+  for (const cand of candidates) {
+    const idx = normHeaders.indexOf(cand)
+    if (idx !== -1) return idx
+  }
+  return -1
+}
+
+export function buildDefaultRooms(count: number, capacity: number): Room[] {
+  const safeCount = Math.min(50, Math.max(1, Math.round(count) || 5))
+  const safeCap = Math.min(500, Math.max(10, Math.round(capacity) || 40))
+  const rooms: Room[] = []
+  for (let i = 0; i < safeCount; i++) {
+    const floor = Math.floor(i / 5) + 1
+    const num = (i % 5) + 1
+    const id = `P.${floor}0${num}`
+    rooms.push({
+      room_id: id,
+      name: `Phòng ${id}`,
+      capacity: safeCap,
+      is_accessible: i === 0,
+      building: `Khu A`,
+    })
+  }
+  return rooms
+}
+
+export interface SimpleUploadOptions {
+  name: string
+  defaultRoomCount?: number
+  defaultRoomCapacity?: number
+  slotsPerDay?: number
+  maxSlots?: number
+  anonymize?: boolean
+}
+
+export function parseSimpleExamFile(
+  buffer: Buffer,
+  filename: string,
+  options: SimpleUploadOptions,
+): { instance: ProblemInstance; mode: 'enrollments' | 'counts' } {
+  const ext = filename.toLowerCase().endsWith('.csv') ? 'csv' : 'xlsx'
+  const slotsPerDay = Math.min(6, Math.max(1, Math.round(options.slotsPerDay ?? 3) || 3))
+  const maxSlots = Math.min(90, Math.max(3, Math.round(options.maxSlots ?? 21) || 21))
+  const defaultRooms = buildDefaultRooms(options.defaultRoomCount ?? 5, options.defaultRoomCapacity ?? 40)
+
+  let rows: string[][] = []
+  let roomsFromFile: Room[] = []
+
+  if (ext === 'csv') {
+    rows = parseCsvRows(buffer.toString('utf8'))
+  } else {
+    let wb: XLSX.WorkBook
+    try {
+      wb = XLSX.read(buffer, { type: 'buffer' })
+    } catch (err) {
+      throw new ParserError(
+        `Không đọc được tệp bảng tính: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    }
+    if (wb.SheetNames.length === 0) {
+      throw new ParserError('Tệp Excel không có sheet dữ liệu nào.')
+    }
+    const lowerMap = new Map(wb.SheetNames.map((n) => [normalizeHeaderKey(n), n]))
+
+    // If standard multi-sheet enrollment workbook, delegate smoothly
+    const enrollSheetName = lowerMap.get('enrollments') || lowerMap.get('dang_ky')
+    const roomsSheetName = lowerMap.get('rooms') || lowerMap.get('phong') || lowerMap.get('phong_thi')
+    if (roomsSheetName) {
+      try {
+        const roomRows = parseCsvRows(XLSX.utils.sheet_to_csv(wb.Sheets[roomsSheetName]))
+        if (roomRows.length >= 2) {
+          const rHeaders = roomRows[0]
+          const rIdIdx = pickColIndex(rHeaders, ['room_id', 'ma_phong', 'phong', 'ten_phong', 'room', 'name'])
+          const rCapIdx = pickColIndex(rHeaders, ['capacity', 'suc_chua', 'so_cho', 'cho_ngoi', 'seats'])
+          if (rIdIdx !== -1 && rCapIdx !== -1) {
+            const seen = new Set<string>()
+            for (let i = 1; i < roomRows.length && roomsFromFile.length < 100; i++) {
+              const rr = roomRows[i]
+              const rid = (rr[rIdIdx] ?? '').trim()
+              const capRaw = Number.parseInt((rr[rCapIdx] ?? '').replace(/[^\d]/g, ''), 10)
+              if (rid && Number.isFinite(capRaw) && capRaw > 0 && !seen.has(rid)) {
+                seen.add(rid)
+                roomsFromFile.push({
+                  room_id: rid,
+                  name: rid,
+                  capacity: capRaw,
+                  is_accessible: roomsFromFile.length === 0,
+                  building: 'Khu A',
+                })
+              }
+            }
+          }
+        }
+      } catch {
+        roomsFromFile = []
+      }
+    }
+
+    if (enrollSheetName) {
+      const enrollCsv = XLSX.utils.sheet_to_csv(wb.Sheets[enrollSheetName])
+      const exams = parseEnrollmentsCsv(enrollCsv, options.anonymize ?? true)
+      return {
+        mode: 'enrollments',
+        instance: {
+          name: options.name,
+          exams,
+          rooms: roomsFromFile.length > 0 ? roomsFromFile : defaultRooms,
+          num_slots: maxSlots,
+          slots_per_day: slotsPerDay,
+          special_needs: [],
+          invigilators: [],
+          hard_constraints: [],
+          seed: 42,
+        },
+      }
+    }
+
+    const firstSheet = wb.Sheets[wb.SheetNames[0]]
+    rows = parseCsvRows(XLSX.utils.sheet_to_csv(firstSheet))
+  }
+
+  if (rows.length < 2) {
+    throw new ParserError('Tệp cần có ít nhất 1 dòng tiêu đề và 1 dòng dữ liệu môn thi.')
+  }
+  if (rows.length > 5001) {
+    throw new ParserError('Tệp vượt quá giới hạn 5.000 dòng. Vui lòng tách nhỏ dữ liệu.')
+  }
+
+  const headers = rows[0]
+  const studentIdCol = pickColIndex(headers, ['student_id', 'ma_sinh_vien', 'mssv', 'ma_sv', 'student'])
+  const examCol = pickColIndex(headers, [
+    'exam_id',
+    'course_code',
+    'ma_mon',
+    'ma_hoc_phan',
+    'ma_mh',
+    'subject_code',
+    'code',
+    'mon',
+  ])
+
+  // Auto-detect detailed enrollment list when student_id column exists
+  if (studentIdCol !== -1 && examCol !== -1) {
+    const cnameCol = pickColIndex(headers, ['course_name', 'ten_mon', 'ten_hoc_phan', 'subject_name', 'name'])
+    const durCol = pickColIndex(headers, ['duration_minutes', 'duration', 'thoi_luong', 'phut'])
+    const slotCol = pickColIndex(headers, ['fixed_slot', 'slot', 'ca_thi', 'ca'])
+    const examMeta = new Map<string, { code: string; name: string; duration: number; fixedSlot: number | null }>()
+    const examStudents = new Map<string, string[]>()
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i]
+      const eid = (r[examCol] ?? '').trim()
+      let sid = (r[studentIdCol] ?? '').trim()
+      if (!eid || !sid) continue
+      if (options.anonymize ?? true) sid = anonymizeIdentifier(sid)
+      if (!examMeta.has(eid)) {
+        const dur = durCol !== -1 ? Number.parseInt((r[durCol] ?? '').replace(/[^\d]/g, ''), 10) : 90
+        const fixedRaw = slotCol !== -1 ? (r[slotCol] ?? '').trim() : ''
+        const fixedSlot = /^\d+$/.test(fixedRaw) ? Math.max(0, Number.parseInt(fixedRaw, 10) - 1) : null
+        examMeta.set(eid, {
+          code: eid,
+          name: (cnameCol !== -1 ? (r[cnameCol] ?? '').trim() : '') || eid,
+          duration: Number.isFinite(dur) && dur > 0 ? dur : 90,
+          fixedSlot,
+        })
+        examStudents.set(eid, [])
+      }
+      examStudents.get(eid)!.push(sid)
+    }
+    const exams: Exam[] = Array.from(examMeta.entries()).map(([eid, meta]) => ({
+      exam_id: eid,
+      course_code: meta.code,
+      course_name: meta.name,
+      duration_minutes: meta.duration,
+      student_ids: Array.from(new Set(examStudents.get(eid) ?? [])),
+      fixed_slot: meta.fixedSlot,
+      lecturer_ids: [],
+      requires_accessible_room: false,
+      room_exclusive: false,
+    }))
+    if (exams.length === 0) {
+      throw new ParserError('Không tìm thấy dòng đăng ký môn thi hợp lệ nào trong tệp.')
+    }
+    return {
+      mode: 'enrollments',
+      instance: {
+        name: options.name,
+        exams,
+        rooms: roomsFromFile.length > 0 ? roomsFromFile : defaultRooms,
+        num_slots: maxSlots,
+        slots_per_day: slotsPerDay,
+        special_needs: [],
+        invigilators: [],
+        hard_constraints: [],
+        seed: 42,
+      },
+    }
+  }
+
+  // Simple mode: just exam code + student count (and optional name/duration/day/shift)
+  const countCol = pickColIndex(headers, [
+    'student_count',
+    'num_students',
+    'so_sinh_vien',
+    'si_so',
+    'so_sv',
+    'so_luong',
+    'so_luong_sv',
+    'count',
+    'students',
+  ])
+  if (examCol === -1 || countCol === -1) {
+    throw new ParserError(
+      'Chưa nhận diện được cột bắt buộc. Vui lòng đảm bảo tệp có cột "Mã môn" (ma_mon / course_code) và "Số sinh viên" (so_sinh_vien / student_count).',
+    )
+  }
+
+  const nameCol = pickColIndex(headers, ['course_name', 'ten_mon', 'ten_hoc_phan', 'subject_name', 'name'])
+  const durCol = pickColIndex(headers, ['duration_minutes', 'duration', 'thoi_luong', 'phut'])
+  const dayCol = pickColIndex(headers, ['day', 'ngay', 'ngay_thi'])
+  const shiftCol = pickColIndex(headers, ['shift', 'slot', 'fixed_slot', 'ca', 'ca_thi'])
+
+  const exams: Exam[] = []
+  const seenExamIds = new Set<string>()
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]
+    const code = (r[examCol] ?? '').trim()
+    if (!code) continue
+    const rawCount = (r[countCol] ?? '').replace(/[^\d]/g, '')
+    const studentCount = Number.parseInt(rawCount, 10)
+    if (!Number.isFinite(studentCount) || studentCount <= 0) {
+      throw new ParserError(`Dòng ${i + 1}: số sinh viên của môn "${code}" phải lớn hơn 0.`)
+    }
+    if (studentCount > 2000) {
+      throw new ParserError(`Dòng ${i + 1}: số sinh viên của môn "${code}" vượt quá giới hạn 2.000.`)
+    }
+
+    let examId = code
+    if (seenExamIds.has(examId)) {
+      examId = `${code}_${i}`
+    }
+    seenExamIds.add(examId)
+
+    const cname = (nameCol !== -1 ? (r[nameCol] ?? '').trim() : '') || code
+    const durParsed = durCol !== -1 ? Number.parseInt((r[durCol] ?? '').replace(/[^\d]/g, ''), 10) : 90
+    const duration = Number.isFinite(durParsed) && durParsed > 0 ? Math.min(240, durParsed) : 90
+
+    let fixedSlot: number | null = null
+    if (shiftCol !== -1 || dayCol !== -1) {
+      const shiftNum = shiftCol !== -1 ? Number.parseInt((r[shiftCol] ?? '').replace(/[^\d]/g, ''), 10) : NaN
+      const dayNum = dayCol !== -1 ? Number.parseInt((r[dayCol] ?? '').replace(/[^\d]/g, ''), 10) : NaN
+      if (Number.isFinite(dayNum) && dayNum >= 1 && Number.isFinite(shiftNum) && shiftNum >= 1) {
+        fixedSlot = (dayNum - 1) * slotsPerDay + Math.min(slotsPerDay, shiftNum) - 1
+      } else if (Number.isFinite(shiftNum) && shiftNum >= 1) {
+        fixedSlot = shiftNum - 1
+      }
+    }
+
+    // Generate deterministic synthetic seat IDs solely for capacity/room-splitting calculations
+    const studentIds: string[] = []
+    for (let s = 1; s <= studentCount; s++) {
+      studentIds.push(`${examId}_SV${String(s).padStart(3, '0')}`)
+    }
+
+    exams.push({
+      exam_id: examId,
+      course_code: code,
+      course_name: cname,
+      duration_minutes: duration,
+      student_ids: studentIds,
+      fixed_slot: fixedSlot,
+      lecturer_ids: [],
+      requires_accessible_room: false,
+      room_exclusive: false,
+    })
+
+    if (exams.length >= 300) break
+  }
+
+  if (exams.length === 0) {
+    throw new ParserError('Không tìm thấy môn thi hợp lệ nào trong tệp tải lên.')
+  }
+
+  const maxFixed = exams.reduce((m, e) => (e.fixed_slot !== null && e.fixed_slot > m ? e.fixed_slot : m), 0)
+  return {
+    mode: 'counts',
+    instance: {
+      name: options.name,
+      exams,
+      rooms: roomsFromFile.length > 0 ? roomsFromFile : defaultRooms,
+      num_slots: Math.max(maxSlots, maxFixed + 1),
+      slots_per_day: slotsPerDay,
+      special_needs: [],
+      invigilators: [],
+      hard_constraints: [],
+      seed: 42,
+    },
+  }
+}

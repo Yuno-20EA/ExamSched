@@ -106,6 +106,10 @@ export interface RunStatusResponse {
   dataset_name: string
   status: RunStatus
   error_message: string | null
+  slots_per_day?: number
+  has_schedule?: boolean
+  has_rooms?: boolean
+  is_demo?: boolean
   graph_stats: GraphStatsResponse
   coloring: ColoringResponse | null
   room_allocation: RoomAllocationResponse | null
@@ -214,6 +218,7 @@ export interface SeatOccupant {
   course_code: string | null
   slot_id: number | null
   status: 'assigned' | 'empty' | 'priority' | 'blocked'
+  is_self?: boolean
 }
 
 export interface RoomLayoutView {
@@ -226,6 +231,17 @@ export interface RoomLayoutView {
 export interface RoomsLayoutResponse {
   run_id: string
   rooms: RoomLayoutView[]
+}
+
+export interface RoomFlowLink {
+  slot_id: number
+  day: number
+  slot_in_day: number
+  room_id: string
+  room_name: string
+  room_capacity: number
+  assigned_students: number
+  exam_codes: string[]
 }
 
 export interface FlowDiagramResponse {
@@ -268,11 +284,91 @@ export interface FlowDiagramResponse {
     saturated_rooms: string[]
     status: 'ok' | 'tight' | 'deficit'
   }>
+  room_flow_links?: RoomFlowLink[]
 }
 
-export interface AdminAuthStatus {
-  configured_email_masked: string
+export type TeacherAuthMethod = 'demo' | 'google' | 'otp_email' | 'approved_proof'
+export type ProofKind = 'id_card' | 'other_proof'
+export type ProofStatus = 'pending' | 'approved' | 'rejected'
+
+export interface TeacherAuthStatus {
+  allowed_domains: string[]
   smtp_configured: boolean
+  reviewer_email_configured: boolean
   gmail_oauth_ready: boolean
+  demo_mode_enabled: boolean
+}
+
+export interface TeacherSessionInfo {
+  emailMasked: string
+  displayName: string
+  method: TeacherAuthMethod
+}
+
+export interface ProofListItem {
+  request_id: string
+  full_name: string
+  email: string
+  email_masked: string
+  department: string
+  proof_kind: ProofKind
+  note: string
+  original_filename: string
+  mime_type: string
+  size_bytes: number
+  status: ProofStatus
+  created_at: string
+  reviewed_at: string | null
+}
+
+export interface VerifiedTeacherItem {
+  id: string
+  full_name: string
+  email: string
+  department: string
+  source: 'approved_proof' | 'google' | 'otp_email'
+  approved_at: string
+  reviewed_by: string
+  active: boolean
+}
+
+export interface TeacherProofQueueResponse {
+  requests: ProofListItem[]
+  verified_teachers: VerifiedTeacherItem[]
+  pending_count: number
+}
+
+export interface ProofSubmissionResponse {
+  request_id: string
+  tracking_token: string
+  status: ProofStatus
+  masked_email: string
+  reviewer_notified: boolean
+  message: string
+}
+
+export interface ProofStatusResponse {
+  request_id: string
+  status: ProofStatus
+  full_name: string
+  email_masked: string
+  created_at: string
+  reviewed_at: string | null
+  session?: {
+    token: string
+    expires_in_sec: number
+    email_masked: string
+    display_name: string
+    method: TeacherAuthMethod
+  }
+}
+
+export interface AutoAllocateResponse {
+  run: RunStatusResponse
+  flow_diagrams: FlowDiagramResponse
+  parse_mode: 'counts' | 'enrollments' | 'toronto' | 'itc2007'
+  published: boolean
+  room_count: number
+  total_capacity: number
 }
 

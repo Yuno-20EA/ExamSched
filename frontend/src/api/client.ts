@@ -1,10 +1,13 @@
 import type {
-  AdminAuthStatus,
+  AutoAllocateResponse,
   ConflictGraphPreview,
   FlowDiagramResponse,
   InvigilatorResponse,
   PersonalLookupResponse,
   PerturbationResponse,
+  ProofKind,
+  ProofStatusResponse,
+  ProofSubmissionResponse,
   RescheduleMPPRequest,
   RoomAllocationResponse,
   RoomLayoutView,
@@ -12,23 +15,26 @@ import type {
   RunStatusResponse,
   ScheduleRequest,
   SeatOverrideKind,
+  TeacherAuthMethod,
+  TeacherAuthStatus,
+  TeacherProofQueueResponse,
 } from '../types/api'
 
-// Strictly in-memory Admin session Bearer token (never persisted to localStorage/sessionStorage)
-let adminBearerToken: string | null = null
+// Strictly in-memory Teacher session Bearer token (never persisted to localStorage/sessionStorage)
+let teacherBearerToken: string | null = null
 
-export function setAdminToken(token: string | null): void {
-  adminBearerToken = token
+export function setTeacherToken(token: string | null): void {
+  teacherBearerToken = token
 }
 
-export function getAdminToken(): string | null {
-  return adminBearerToken
+export function getTeacherToken(): string | null {
+  return teacherBearerToken
 }
 
 function authHeaders(extra?: HeadersInit): HeadersInit {
   const headers = new Headers(extra)
-  if (adminBearerToken) {
-    headers.set('Authorization', `Bearer ${adminBearerToken}`)
+  if (teacherBearerToken) {
+    headers.set('Authorization', `Bearer ${teacherBearerToken}`)
   }
   return headers
 }
@@ -58,13 +64,17 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T
 }
 
-// Public read-only endpoints
+// Public Student-safe endpoints
 export function getPublicActiveRun(): Promise<RunStatusResponse> {
-  return requestJson<RunStatusResponse>('/api/v1/public/active-run')
+  return requestJson<RunStatusResponse>('/api/v1/public/active-run', {
+    headers: authHeaders(),
+  })
 }
 
 export function getRun(runId: string): Promise<RunStatusResponse> {
-  return requestJson<RunStatusResponse>(`/api/v1/runs/${encodeURIComponent(runId)}`)
+  return requestJson<RunStatusResponse>(`/api/v1/runs/${encodeURIComponent(runId)}`, {
+    headers: authHeaders(),
+  })
 }
 
 export function getConflictGraph(
@@ -78,18 +88,32 @@ export function getConflictGraph(
   )
 }
 
-export function getRoomsLayout(runId: string, slotId?: number | null): Promise<RoomsLayoutResponse> {
-  const q = slotId !== undefined && slotId !== null ? `?slot_id=${encodeURIComponent(String(slotId))}` : ''
-  return requestJson<RoomsLayoutResponse>(`/api/v1/runs/${encodeURIComponent(runId)}/rooms-layout${q}`)
+export function getRoomsLayout(
+  runId: string,
+  slotId?: number | null,
+  studentCode?: string | null,
+): Promise<RoomsLayoutResponse> {
+  const params = new URLSearchParams()
+  if (slotId !== undefined && slotId !== null) params.set('slot_id', String(slotId))
+  if (studentCode && studentCode.trim()) params.set('student_code', studentCode.trim())
+  const qs = params.toString() ? `?${params.toString()}` : ''
+  return requestJson<RoomsLayoutResponse>(
+    `/api/v1/runs/${encodeURIComponent(runId)}/rooms-layout${qs}`,
+    { headers: authHeaders() },
+  )
 }
 
 export function getFlowDiagrams(runId: string): Promise<FlowDiagramResponse> {
-  return requestJson<FlowDiagramResponse>(`/api/v1/runs/${encodeURIComponent(runId)}/flow-diagrams`)
+  return requestJson<FlowDiagramResponse>(
+    `/api/v1/runs/${encodeURIComponent(runId)}/flow-diagrams`,
+    { headers: authHeaders() },
+  )
 }
 
 export function lookupPersonal(runId: string, code: string): Promise<PersonalLookupResponse> {
   return requestJson<PersonalLookupResponse>(
     `/api/v1/runs/${encodeURIComponent(runId)}/lookup?code=${encodeURIComponent(code)}`,
+    { headers: authHeaders() },
   )
 }
 
@@ -128,82 +152,211 @@ export async function downloadProtectedExport(
   URL.revokeObjectURL(objectUrl)
 }
 
-// Hidden Admin OTP Auth endpoints
-export function getAdminAuthStatus(): Promise<AdminAuthStatus> {
-  return requestJson<AdminAuthStatus>('/api/v1/admin/auth/status')
+// Teacher Verification & Auth endpoints (3 options)
+export function getTeacherAuthStatus(): Promise<TeacherAuthStatus> {
+  return requestJson<TeacherAuthStatus>('/api/v1/teacher/auth/status')
 }
 
-export function requestAdminOtpEmail(gmailAccessToken?: string | null): Promise<{
+export function requestTeacherOtpEmail(
+  email: string,
+  gmailAccessToken?: string | null,
+): Promise<{
   sent: boolean
   channel: 'gmail' | 'smtp'
   masked_email: string
+  institutional_domain: boolean
   expires_in_sec: number
   cooldown_sec: number
 }> {
-  const headers = new Headers()
-  if (gmailAccessToken) {
-    headers.set('Authorization', `Bearer ${gmailAccessToken}`)
-  }
-  return requestJson('/api/v1/admin/auth/request-otp', {
-    method: 'POST',
-    headers,
-  })
-}
-
-export function verifyAdminOtpCode(code: string): Promise<{
-  token: string
-  expires_in_sec: number
-  admin_email_masked: string
-}> {
-  return requestJson('/api/v1/admin/auth/verify-otp', {
+  return requestJson('/api/v1/teacher/auth/request-otp', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ email, gmail_token: gmailAccessToken ?? null }),
   })
 }
 
-export async function logoutAdminSession(): Promise<void> {
+export function verifyTeacherOtpCode(
+  email: string,
+  code: string,
+): Promise<{
+  token: string
+  expires_in_sec: number
+  email_masked: string
+  display_name: string
+  method: TeacherAuthMethod
+}> {
+  return requestJson('/api/v1/teacher/auth/verify-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code }),
+  })
+}
+
+export function submitTeacherProofUpload(params: {
+  fullName: string
+  email: string
+  department: string
+  proofKind: ProofKind
+  note: string
+  file: File
+  gmailAccessToken?: string | null
+}): Promise<ProofSubmissionResponse> {
+  const form = new FormData()
+  form.append('full_name', params.fullName)
+  form.append('email', params.email)
+  form.append('department', params.department)
+  form.append('proof_kind', params.proofKind)
+  form.append('note', params.note)
+  form.append('proof_file', params.file)
+  if (params.gmailAccessToken) {
+    form.append('gmail_token', params.gmailAccessToken)
+  }
+  return requestJson<ProofSubmissionResponse>('/api/v1/teacher/auth/submit-proof', {
+    method: 'POST',
+    body: form,
+  })
+}
+
+export function checkTeacherProofStatus(
+  requestId: string,
+  trackingToken: string,
+): Promise<ProofStatusResponse> {
+  return requestJson<ProofStatusResponse>(
+    `/api/v1/teacher/auth/proof-status?request_id=${encodeURIComponent(requestId)}&tracking_token=${encodeURIComponent(trackingToken)}`,
+  )
+}
+
+export function enterDemoTeacherMode(): Promise<{
+  token: string
+  expires_in_sec: number
+  email_masked: string
+  display_name: string
+  method: TeacherAuthMethod
+}> {
+  return requestJson('/api/v1/teacher/auth/demo-enter', {
+    method: 'POST',
+  })
+}
+
+export function enterGoogleTeacherSession(
+  email: string,
+  displayName?: string | null,
+): Promise<{
+  token: string
+  expires_in_sec: number
+  email_masked: string
+  display_name: string
+  method: TeacherAuthMethod
+}> {
+  return requestJson('/api/v1/teacher/auth/google-enter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, display_name: displayName ?? '' }),
+  })
+}
+
+export function fetchProofQueue(): Promise<TeacherProofQueueResponse> {
+  return requestJson<TeacherProofQueueResponse>('/api/v1/teacher/proofs', {
+    headers: authHeaders(),
+  })
+}
+
+export function reviewProofRequest(
+  requestId: string,
+  action: 'approve' | 'reject',
+): Promise<{ request_id: string; status: 'pending' | 'approved' | 'rejected'; full_name: string }> {
+  return requestJson(`/api/v1/teacher/proofs/${encodeURIComponent(requestId)}/review`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ action }),
+  })
+}
+
+export function revokeVerifiedTeacherApi(id: string): Promise<{ ok: boolean }> {
+  return requestJson(`/api/v1/teacher/verified/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+}
+
+export async function fetchProofFileBlobUrl(requestId: string): Promise<{ url: string; mime: string }> {
+  const res = await fetch(`/api/v1/teacher/proofs/${encodeURIComponent(requestId)}/file`, {
+    headers: authHeaders(),
+  })
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = (await res.json()) as { detail?: string }
+      if (body.detail) detail = body.detail
+    } catch {
+      // ignore
+    }
+    throw new Error(detail)
+  }
+  const blob = await res.blob()
+  return {
+    url: URL.createObjectURL(blob),
+    mime: res.headers.get('content-type') || blob.type || 'application/octet-stream',
+  }
+}
+
+export async function logoutTeacherSession(): Promise<void> {
   try {
-    await fetch('/api/v1/admin/auth/logout', {
+    await fetch('/api/v1/teacher/auth/logout', {
       method: 'POST',
       headers: authHeaders(),
     })
   } finally {
-    setAdminToken(null)
+    setTeacherToken(null)
   }
 }
 
-// Admin-protected mutation endpoints
-export function createDemoRun(preset: 'small' | 'vju', seed = 42): Promise<RunStatusResponse> {
-  return requestJson<RunStatusResponse>(`/api/v1/runs/demo?preset=${preset}&seed=${seed}`, {
+// Teacher-protected endpoints
+export function autoAllocateFromFile(params: {
+  format: 'simple' | 'toronto' | 'itc2007'
+  name: string
+  roomCount: number
+  roomCapacity: number
+  slotsPerDay: number
+  maxDays: number
+  anonymize: boolean
+  publish: boolean
+  primaryFile: File
+  secondaryFile?: File | null
+}): Promise<AutoAllocateResponse> {
+  const form = new FormData()
+  form.append('format', params.format)
+  form.append('name', params.name)
+  form.append('room_count', String(params.roomCount))
+  form.append('room_capacity', String(params.roomCapacity))
+  form.append('slots_per_day', String(params.slotsPerDay))
+  form.append('max_days', String(params.maxDays))
+  form.append('anonymize', String(params.anonymize))
+  form.append('publish', String(params.publish))
+  form.append('primary_file', params.primaryFile)
+  if (params.secondaryFile) {
+    form.append('secondary_file', params.secondaryFile)
+  }
+  return requestJson<AutoAllocateResponse>('/api/v1/runs/auto-allocate', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  })
+}
+
+export function publishRunToStudents(
+  runId: string,
+): Promise<{ ok: boolean; run_id: string; dataset_name: string }> {
+  return requestJson(`/api/v1/runs/${encodeURIComponent(runId)}/publish`, {
     method: 'POST',
     headers: authHeaders(),
   })
 }
 
-export function uploadDatasetFiles(params: {
-  format: 'toronto' | 'itc2007' | 'csv' | 'xlsx'
-  name: string
-  numSlots: number
-  slotsPerDay: number
-  anonymize: boolean
-  primaryFile: File
-  secondaryFile?: File | null
-}): Promise<RunStatusResponse> {
-  const form = new FormData()
-  form.append('format', params.format)
-  form.append('name', params.name)
-  form.append('num_slots', String(params.numSlots))
-  form.append('slots_per_day', String(params.slotsPerDay))
-  form.append('anonymize', String(params.anonymize))
-  form.append('primary_file', params.primaryFile)
-  if (params.secondaryFile) {
-    form.append('secondary_file', params.secondaryFile)
-  }
-  return requestJson<RunStatusResponse>('/api/v1/runs/upload-files', {
+export function createDemoRun(preset: 'small' | 'vju', seed = 42): Promise<RunStatusResponse> {
+  return requestJson<RunStatusResponse>(`/api/v1/runs/demo?preset=${preset}&seed=${seed}`, {
     method: 'POST',
     headers: authHeaders(),
-    body: form,
   })
 }
 

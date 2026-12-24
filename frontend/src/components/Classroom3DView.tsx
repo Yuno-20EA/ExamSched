@@ -267,7 +267,11 @@ export function Classroom3DView({
       setLoading(true)
       setError(null)
       try {
-        const res = await getRoomsLayout(runId, slotFilter)
+        const res = await getRoomsLayout(
+          runId,
+          slotFilter,
+          !isAdmin ? highlightStudentCode ?? null : null,
+        )
         setRooms(res.rooms)
         if (res.rooms.length > 0) {
           const preferred =
@@ -286,7 +290,7 @@ export function Classroom3DView({
         setLoading(false)
       }
     },
-    [runId, initialRoomId, selectedRoomId],
+    [runId, initialRoomId, selectedRoomId, isAdmin, highlightStudentCode],
   )
 
   useEffect(() => {
@@ -1098,16 +1102,24 @@ export function Classroom3DView({
               <div>
                 Số báo danh:{' '}
                 <strong className="font-mono text-white">
-                  {selectedSeat.seat_number ?? '—'}
+                  {isAdmin || selectedSeat.is_self
+                    ? selectedSeat.seat_number ?? '—'
+                    : selectedSeat.status === 'assigned'
+                      ? 'Đã xếp'
+                      : '—'}
                 </strong>
               </div>
               <div>
                 Thí sinh:{' '}
                 <strong className="font-mono text-white">
-                  {selectedSeat.student_id ?? 'Chưa có thí sinh'}
+                  {isAdmin || selectedSeat.is_self
+                    ? selectedSeat.student_id ?? 'Chưa có thí sinh'
+                    : selectedSeat.status === 'assigned'
+                      ? 'Thí sinh khác (đã ẩn)'
+                      : 'Chưa có thí sinh'}
                 </strong>
               </div>
-              {selectedSeat.course_code && (
+              {(isAdmin || selectedSeat.is_self) && selectedSeat.course_code && (
                 <div>
                   Môn thi: <strong className="font-mono text-white">{selectedSeat.course_code}</strong>
                 </div>
@@ -1205,50 +1217,60 @@ export function Classroom3DView({
 
           <div className="w-full rounded-xl border border-white/15 bg-[#0d1414]/90 p-3 text-xs text-slate-100 shadow-2xl space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              {/* Room & Slot pickers */}
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Chọn phòng thi"
-                  value={selectedRoomId}
-                  onChange={(e) => {
-                    const next = rooms.find((r) => r.config.room_id === e.target.value)
-                    if (!next) return
-                    setSelectedRoomId(next.config.room_id)
-                    setSelectedSlot(next.active_slot)
-                    setRows(next.config.rows)
-                    setCols(next.config.cols)
-                    setSeatsPerDesk(next.config.seats_per_desk)
-                    setSeatOverrides(next.config.seat_overrides)
-                    setSelectedSeat(null)
-                  }}
-                  className="h-8 rounded-md border border-white/20 bg-[#172121] px-2.5 text-xs text-white"
-                >
-                  {rooms.map((r) => (
-                    <option key={r.config.room_id} value={r.config.room_id}>
-                      {r.config.room_name} ({r.config.capacity} chỗ)
-                    </option>
-                  ))}
-                </select>
-
-                {activeRoom && activeRoom.available_slots.length > 0 && (
+              {/* Room & Slot pickers (Teacher only; Students see strictly their own exam room) */}
+              {isAdmin ? (
+                <div className="flex flex-wrap items-center gap-2">
                   <select
-                    aria-label="Chọn ca thi"
-                    value={selectedSlot ?? ''}
+                    aria-label="Chọn phòng thi"
+                    value={selectedRoomId}
                     onChange={(e) => {
-                      const slotNum = Number(e.target.value)
-                      setSelectedSlot(slotNum)
-                      void loadRooms(slotNum)
+                      const next = rooms.find((r) => r.config.room_id === e.target.value)
+                      if (!next) return
+                      setSelectedRoomId(next.config.room_id)
+                      setSelectedSlot(next.active_slot)
+                      setRows(next.config.rows)
+                      setCols(next.config.cols)
+                      setSeatsPerDesk(next.config.seats_per_desk)
+                      setSeatOverrides(next.config.seat_overrides)
+                      setSelectedSeat(null)
                     }}
                     className="h-8 rounded-md border border-white/20 bg-[#172121] px-2.5 text-xs text-white"
                   >
-                    {activeRoom.available_slots.map((sid) => (
-                      <option key={sid} value={sid}>
-                        Ngày {Math.floor(sid / slotsPerDay) + 1}, Ca {(sid % slotsPerDay) + 1}
+                    {rooms.map((r) => (
+                      <option key={r.config.room_id} value={r.config.room_id}>
+                        {r.config.room_name} ({r.config.capacity} chỗ)
                       </option>
                     ))}
                   </select>
-                )}
-              </div>
+
+                  {activeRoom && activeRoom.available_slots.length > 0 && (
+                    <select
+                      aria-label="Chọn ca thi"
+                      value={selectedSlot ?? ''}
+                      onChange={(e) => {
+                        const slotNum = Number(e.target.value)
+                        setSelectedSlot(slotNum)
+                        void loadRooms(slotNum)
+                      }}
+                      className="h-8 rounded-md border border-white/20 bg-[#172121] px-2.5 text-xs text-white"
+                    >
+                      {activeRoom.available_slots.map((sid) => (
+                        <option key={sid} value={sid}>
+                          Ngày {Math.floor(sid / slotsPerDay) + 1}, Ca {(sid % slotsPerDay) + 1}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-300">
+                  Phòng của bạn:{' '}
+                  <strong className="font-mono text-white">
+                    {activeRoom?.config.room_name ?? initialRoomId ?? '—'}
+                  </strong>
+                  <span className="ml-2 text-slate-400">· Đã ẩn thông tin thí sinh khác</span>
+                </div>
+              )}
 
               {/* Camera viewpoints */}
               <div className="flex flex-wrap items-center gap-1.5">
