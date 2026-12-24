@@ -1,0 +1,170 @@
+{
+  "family": "itc2007",
+  "name": "itc2007_set3",
+  "num_exams": 934,
+  "num_students": 16365,
+  "total_enrollments": 61150,
+  "num_slots": 36,
+  "slots_per_day": 3,
+  "num_rooms": 48,
+  "total_room_capacity": 5212,
+  "num_hard_constraints": 98,
+  "hard_constraint_breakdown": {
+    "AFTER": 1,
+    "EXCLUSION": 1,
+    "COINCIDENCE": 81,
+    "ROOM_EXCLUSIVE": 15
+  },
+  "exams_preview": [
+    {
+      "exam_id": "E0",
+      "duration_minutes": 120,
+      "student_count": 33,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E1",
+      "duration_minutes": 180,
+      "student_count": 48,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E2",
+      "duration_minutes": 120,
+      "student_count": 196,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E3",
+      "duration_minutes": 90,
+      "student_count": 51,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E4",
+      "duration_minutes": 120,
+      "student_count": 25,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E5",
+      "duration_minutes": 120,
+      "student_count": 10,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E6",
+      "duration_minutes": 120,
+      "student_count": 39,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E7",
+      "duration_minutes": 120,
+      "student_count": 22,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E8",
+      "duration_minutes": 120,
+      "student_count": 184,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E9",
+      "duration_minutes": 120,
+      "student_count": 175,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E10",
+      "duration_minutes": 120,
+      "student_count": 139,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E11",
+      "duration_minutes": 120,
+      "student_count": 149,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E12",
+      "duration_minutes": 120,
+      "student_count": 140,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E13",
+      "duration_minutes": 120,
+      "student_count": 140,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E14",
+      "duration_minutes": 120,
+      "student_count": 139,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E15",
+      "duration_minutes": 120,
+      "student_count": 137,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E16",
+      "duration_minutes": 60,
+      "student_count": 126,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E17",
+      "duration_minutes": 120,
+      "student_count": 131,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E18",
+      "duration_minutes": 180,
+      "student_count": 131,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E19",
+      "duration_minutes": 120,
+      "student_count": 131,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E20",
+      "duration_minutes": 60,
+      "student_count": 133,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E21",
+      "duration_minutes": 120,
+      "student_count": 133,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E22",
+      "duration_minutes": 150,
+      "student_count": 133,
+      "room_exclusive": true
+    },
+    {
+      "exam_id": "E23",
+      "duration_minutes": 120,
+      "student_count": 133,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "E24",
+      "duration_minutes": 90,
+      "student_count": 183,
+      "room_exclusive": false
+    }
+  ]
+}

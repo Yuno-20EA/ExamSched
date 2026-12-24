@@ -7,10 +7,21 @@ from pathlib import Path
 from core.models.domain import Exam, HardConstraint, HardConstraintKind, ProblemInstance, Room
 from core.parsers.toronto import ParserError
 
-_VALID_BINARY_CONSTRAINTS: frozenset[str] = frozenset({"AFTER", "EXCLUSION", "COINCIDENCE"})
+_BINARY_CONSTRAINT_MAP: dict[str, HardConstraintKind] = {
+    "AFTER": "AFTER",
+    "EXCLUSION": "EXCLUSION",
+    "COINCIDENCE": "COINCIDENCE",
+    "EXAM_COINCIDENCE": "COINCIDENCE",
+}
 
 
-def parse_itc2007_text(name: str, text: str, seed: int = 42) -> ProblemInstance:
+def parse_itc2007_text(
+    name: str,
+    text: str,
+    seed: int = 42,
+    *,
+    allow_zero_duration: bool = False,
+) -> ProblemInstance:
     """Parse ITC 2007 Track 1 .exam text into a ProblemInstance."""
     section: str | None = None
     exam_durations: list[int] = []
@@ -37,9 +48,9 @@ def parse_itc2007_text(name: str, text: str, seed: int = 42) -> ProblemInstance:
                 duration = int(parts[0])
             except ValueError as exc:
                 raise ParserError(f"ITC line {line_no}: invalid duration {parts[0]!r}") from exc
-            if duration <= 0:
+            if duration < 0 or (duration == 0 and not allow_zero_duration):
                 raise ParserError(f"ITC line {line_no}: duration must be > 0, got {duration}")
-            exam_durations.append(duration)
+            exam_durations.append(duration if duration > 0 else 1)
             exam_students.append([f"S{sid}" for sid in parts[1:]])
 
         elif section == "PERIODS":
@@ -63,9 +74,9 @@ def parse_itc2007_text(name: str, text: str, seed: int = 42) -> ProblemInstance:
             if len(parts) < 3:
                 raise ParserError(f"ITC line {line_no}: invalid period hard constraint {line!r}")
             e1, kind_raw, e2 = parts[0], parts[1].upper(), parts[2]
-            if kind_raw not in _VALID_BINARY_CONSTRAINTS:
+            if kind_raw not in _BINARY_CONSTRAINT_MAP:
                 raise ParserError(f"ITC line {line_no}: unknown constraint {kind_raw!r}")
-            kind: HardConstraintKind = kind_raw  # type: ignore[assignment]
+            kind = _BINARY_CONSTRAINT_MAP[kind_raw]
             hard_constraints.append(HardConstraint(kind=kind, exam_a=f"E{e1}", exam_b=f"E{e2}"))
 
         elif section == "ROOMHARDCONSTRAINTS":
@@ -103,7 +114,13 @@ def parse_itc2007_text(name: str, text: str, seed: int = 42) -> ProblemInstance:
     )
 
 
-def parse_itc2007_file(path: Path, name: str | None = None, seed: int = 42) -> ProblemInstance:
+def parse_itc2007_file(
+    path: Path,
+    name: str | None = None,
+    seed: int = 42,
+    *,
+    allow_zero_duration: bool = False,
+) -> ProblemInstance:
     """Load an ITC 2007 .exam file from disk."""
     if not path.is_file():
         raise ParserError(f"Missing .exam file: {path}")
@@ -111,4 +128,5 @@ def parse_itc2007_file(path: Path, name: str | None = None, seed: int = 42) -> P
         name=name or path.stem,
         text=path.read_text(encoding="utf-8"),
         seed=seed,
+        allow_zero_duration=allow_zero_duration,
     )

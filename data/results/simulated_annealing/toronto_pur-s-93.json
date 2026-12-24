@@ -1,0 +1,9 @@
+{
+  "dataset": "pur-s-93",
+  "slots": 42,
+  "target_slots": 42,
+  "penalty": 8.917,
+  "pi_best_ref": 4.5,
+  "valid": true,
+  "time_ms": 135.64
+}

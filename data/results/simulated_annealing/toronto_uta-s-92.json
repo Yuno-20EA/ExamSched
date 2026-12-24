@@ -1,0 +1,9 @@
+{
+  "dataset": "uta-s-92",
+  "slots": 35,
+  "target_slots": 35,
+  "penalty": 5.229,
+  "pi_best_ref": 3.14,
+  "valid": true,
+  "time_ms": 269.13
+}

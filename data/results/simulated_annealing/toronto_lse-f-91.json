@@ -1,0 +1,9 @@
+{
+  "dataset": "lse-f-91",
+  "slots": 19,
+  "target_slots": 18,
+  "penalty": 11.088,
+  "pi_best_ref": 9.6,
+  "valid": true,
+  "time_ms": 67.26
+}

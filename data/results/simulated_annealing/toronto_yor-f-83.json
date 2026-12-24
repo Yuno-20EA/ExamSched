@@ -1,0 +1,9 @@
+{
+  "dataset": "yor-f-83",
+  "slots": 21,
+  "target_slots": 21,
+  "penalty": 40.022,
+  "pi_best_ref": 34.8,
+  "valid": true,
+  "time_ms": 109.94
+}

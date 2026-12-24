@@ -1,0 +1,12 @@
+{
+  "family": "toronto",
+  "name": "car-s-91",
+  "num_vertices": 682,
+  "num_edges": 29814,
+  "density": 0.128386,
+  "min_degree": 0,
+  "max_degree": 472,
+  "avg_degree": 87.431,
+  "total_students": 16925,
+  "csr_nnz": 59628
+}

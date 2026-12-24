@@ -1,0 +1,9 @@
+{
+  "dataset": "tre-s-92",
+  "slots": 23,
+  "target_slots": 23,
+  "penalty": 9.338,
+  "pi_best_ref": 7.88,
+  "valid": true,
+  "time_ms": 120.97
+}

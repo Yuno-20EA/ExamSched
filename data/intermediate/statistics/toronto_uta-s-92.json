@@ -1,0 +1,12 @@
+{
+  "family": "toronto",
+  "name": "uta-s-92",
+  "num_vertices": 622,
+  "num_edges": 24249,
+  "density": 0.125557,
+  "min_degree": 1,
+  "max_degree": 303,
+  "avg_degree": 77.971,
+  "total_students": 21266,
+  "csr_nnz": 48498
+}

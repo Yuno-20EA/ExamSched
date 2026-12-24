@@ -1,0 +1,12 @@
+{
+  "family": "itc2007",
+  "name": "set10",
+  "num_vertices": 214,
+  "num_edges": 1133,
+  "density": 0.049713,
+  "min_degree": 0,
+  "max_degree": 22,
+  "avg_degree": 10.589,
+  "total_students": 1415,
+  "csr_nnz": 2266
+}

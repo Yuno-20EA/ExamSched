@@ -1,0 +1,12 @@
+{
+  "family": "toronto",
+  "name": "ute-s-92",
+  "num_vertices": 184,
+  "num_edges": 1430,
+  "density": 0.084937,
+  "min_degree": 2,
+  "max_degree": 58,
+  "avg_degree": 15.543,
+  "total_students": 2749,
+  "csr_nnz": 2860
+}

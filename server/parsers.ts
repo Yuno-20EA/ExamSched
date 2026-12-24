@@ -143,9 +143,19 @@ export function parseTorontoTexts(
   }
 }
 
-const VALID_BINARY_CONSTRAINTS = new Set<string>(['AFTER', 'EXCLUSION', 'COINCIDENCE'])
+const BINARY_CONSTRAINT_MAP: Record<string, HardConstraintKind> = {
+  AFTER: 'AFTER',
+  EXCLUSION: 'EXCLUSION',
+  COINCIDENCE: 'COINCIDENCE',
+  EXAM_COINCIDENCE: 'COINCIDENCE',
+}
 
-export function parseItc2007Text(name: string, text: string, seed = 42): ProblemInstance {
+export function parseItc2007Text(
+  name: string,
+  text: string,
+  seed = 42,
+  allowZeroDuration = false,
+): ProblemInstance {
   let section: string | null = null
   const examDurations: number[] = []
   const examStudents: string[][] = []
@@ -176,10 +186,10 @@ export function parseItc2007Text(name: string, text: string, seed = 42): Problem
         throw new ParserError(`ITC line ${lineNo}: invalid duration ${JSON.stringify(parts[0])}`)
       }
       const duration = Number.parseInt(parts[0], 10)
-      if (duration <= 0) {
+      if (duration < 0 || (duration === 0 && !allowZeroDuration)) {
         throw new ParserError(`ITC line ${lineNo}: duration must be > 0, got ${duration}`)
       }
-      examDurations.push(duration)
+      examDurations.push(duration > 0 ? duration : 1)
       examStudents.push(parts.slice(1).map((sid) => `S${sid}`))
     } else if (section === 'PERIODS') {
       numPeriods++
@@ -203,10 +213,11 @@ export function parseItc2007Text(name: string, text: string, seed = 42): Problem
         throw new ParserError(`ITC line ${lineNo}: invalid period hard constraint ${JSON.stringify(line)}`)
       }
       const [e1, kindRaw, e2] = [parts[0], parts[1].toUpperCase(), parts[2]]
-      if (!VALID_BINARY_CONSTRAINTS.has(kindRaw)) {
+      const mappedKind = BINARY_CONSTRAINT_MAP[kindRaw]
+      if (!mappedKind) {
         throw new ParserError(`ITC line ${lineNo}: unknown constraint ${JSON.stringify(kindRaw)}`)
       }
-      hardConstraints.push({ kind: kindRaw as HardConstraintKind, exam_a: `E${e1}`, exam_b: `E${e2}` })
+      hardConstraints.push({ kind: mappedKind, exam_a: `E${e1}`, exam_b: `E${e2}` })
     } else if (section === 'ROOMHARDCONSTRAINTS') {
       const parts = line.split(',').map((p) => p.trim())
       if (parts.length < 2) {

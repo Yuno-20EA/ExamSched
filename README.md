@@ -105,17 +105,15 @@ docker compose up --build
 ```
 Mở trình duyệt tại **`http://localhost:5173`**.
 
-### Cách 2: Chạy trực tiếp trên máy (Windows PowerShell)
-Mở 2 cửa sổ terminal tại thư mục dự án:
+### Cách 2: Chạy bản local tích hợp (Windows PowerShell)
+Tại thư mục gốc `ExamSched`, cài dependencies một lần rồi chạy máy chủ tích hợp API và giao diện:
 ```powershell
-# Cửa sổ 1: Chạy phần xử lý dữ liệu & xếp lịch
-.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --port 8000
-
-# Cửa sổ 2: Chạy giao diện web
-cd frontend
+npm install
 npm run dev
 ```
-Sau đó mở **`http://localhost:5173`** và bấm thử bộ **Demo 24 môn** hoặc **Demo VJU (12.000 sinh viên / 450 môn)**.
+Sau đó mở **`http://localhost:3000`**. Máy chủ này tự nạp dữ liệu demo khi khởi động; các API mà giao diện gọi cũng được phục vụ tại cùng địa chỉ.
+
+`backend.app.main:app` là API FastAPI độc lập, không phải máy chủ API mà giao diện hiện tại sử dụng. Chạy riêng FastAPI và Vite theo hai cửa sổ như hướng dẫn cũ sẽ không kết nối đầy đủ luồng giao diện.
 
 ---
 

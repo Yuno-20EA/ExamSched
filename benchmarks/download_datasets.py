@@ -1,4 +1,4 @@
-"""Downloader for the 13 Toronto and 12 ITC 2007 Track 1 benchmark datasets (N1, N2, R5)."""
+"""Downloader for official Toronto & ITC 2007 Track 1 benchmark datasets (N1, N2, R5)."""
 
 from __future__ import annotations
 
@@ -7,28 +7,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-TORONTO_NAMES: tuple[str, ...] = (
-    "car-f-92",
-    "car-s-91",
-    "ear-f-83",
-    "hec-s-92",
-    "kfu-s-93",
-    "lse-f-91",
-    "pur-s-93",
-    "rye-s-93",
-    "sta-f-83",
-    "tre-s-92",
-    "uta-s-92",
-    "ute-s-92",
-    "yor-f-83",
-)
+TORONTO_ZIPS: dict[str, str] = {
+    "version_I": "https://www.cs.nott.ac.uk/~pszrq/files/Toronto.zip",
+    "version_II": "https://www.cs.nott.ac.uk/~pszrq/files/II.zip",
+    "version_IIc": "https://www.cs.nott.ac.uk/~pszrq/files/correctedIIc.zip",
+}
 
-# Public academic mirrors for Toronto (.crs/.stu) and ITC 2007 (.exam).
-TORONTO_MIRROR = (
-    "https://raw.githubusercontent.com/DaviSalles/timetabling-datasets/master/toronto"
-)
 ITC_MIRROR = (
-    "https://raw.githubusercontent.com/DaviSalles/timetabling-datasets/master/itc2007"
+    "https://raw.githubusercontent.com/davidvanbulck/ITC-2007-CETT/main/examtt-instances/Instances"
 )
 
 
@@ -46,25 +32,22 @@ def _download_file(url: str, dest: Path, timeout_s: float = 15.0) -> bool:
 
 
 def download_all(data_dir: Path = Path("data")) -> dict[str, int]:
-    """Download Toronto (13) and ITC 2007 (12) datasets into data/toronto & data/itc2007."""
+    """Download official Toronto archives and ITC 2007 Track 1 (.exam) into data/raw/."""
     tor_ok = 0
-    for name in TORONTO_NAMES:
-        crs_ok = _download_file(
-            f"{TORONTO_MIRROR}/{name}.crs", data_dir / "toronto" / f"{name}.crs"
-        )
-        stu_ok = _download_file(
-            f"{TORONTO_MIRROR}/{name}.stu", data_dir / "toronto" / f"{name}.stu"
-        )
-        if crs_ok and stu_ok:
+    for ver, url in TORONTO_ZIPS.items():
+        if _download_file(url, data_dir / "raw" / "toronto" / ver / f"{ver}.zip"):
             tor_ok += 1
 
     itc_ok = 0
     for idx in range(1, 13):
-        fname = f"exam_comp_set{idx}.exam"
-        if _download_file(f"{ITC_MIRROR}/{fname}", data_dir / "itc2007" / fname):
+        fname = f"set{idx}.exam"
+        if _download_file(
+            f"{ITC_MIRROR}/{fname}",
+            data_dir / "raw" / "itc2007" / "examination_track" / fname,
+        ):
             itc_ok += 1
 
-    return {"toronto_ready": tor_ok, "itc2007_ready": itc_ok}
+    return {"toronto_archives_ready": tor_ok, "itc2007_ready": itc_ok}
 
 
 def main() -> None:
@@ -72,7 +55,10 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     args = parser.parse_args()
     res = download_all(args.data_dir)
-    print(f"Toronto ready: {res['toronto_ready']}/13 | ITC 2007 ready: {res['itc2007_ready']}/12")
+    print(
+        f"Toronto archives ready: {res['toronto_archives_ready']}/3 | "
+        f"ITC 2007 ready: {res['itc2007_ready']}/12"
+    )
 
 
 if __name__ == "__main__":

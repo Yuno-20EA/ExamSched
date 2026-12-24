@@ -1,0 +1,4 @@
+room_id,name,capacity,is_accessible,building
+R0,Room R0,20,false,
+R1,Room R1,140,false,
+R2,Room R2,10,false,

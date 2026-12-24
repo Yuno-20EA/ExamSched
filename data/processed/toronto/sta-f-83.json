@@ -1,0 +1,170 @@
+{
+  "family": "toronto",
+  "name": "sta-f-83",
+  "num_exams": 139,
+  "num_students": 611,
+  "total_enrollments": 5751,
+  "num_slots": 13,
+  "slots_per_day": 2,
+  "num_rooms": 0,
+  "total_room_capacity": 0,
+  "num_hard_constraints": 0,
+  "hard_constraint_breakdown": {
+    "AFTER": 0,
+    "EXCLUSION": 0,
+    "COINCIDENCE": 0,
+    "ROOM_EXCLUSIVE": 0
+  },
+  "exams_preview": [
+    {
+      "exam_id": "0001",
+      "duration_minutes": 120,
+      "student_count": 13,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0002",
+      "duration_minutes": 120,
+      "student_count": 24,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0003",
+      "duration_minutes": 120,
+      "student_count": 209,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0004",
+      "duration_minutes": 120,
+      "student_count": 85,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0005",
+      "duration_minutes": 120,
+      "student_count": 3,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0006",
+      "duration_minutes": 120,
+      "student_count": 122,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0007",
+      "duration_minutes": 120,
+      "student_count": 28,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0008",
+      "duration_minutes": 120,
+      "student_count": 9,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0009",
+      "duration_minutes": 120,
+      "student_count": 31,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0010",
+      "duration_minutes": 120,
+      "student_count": 27,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0011",
+      "duration_minutes": 120,
+      "student_count": 30,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0012",
+      "duration_minutes": 120,
+      "student_count": 10,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0013",
+      "duration_minutes": 120,
+      "student_count": 29,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0014",
+      "duration_minutes": 120,
+      "student_count": 25,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0015",
+      "duration_minutes": 120,
+      "student_count": 29,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0016",
+      "duration_minutes": 120,
+      "student_count": 29,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0017",
+      "duration_minutes": 120,
+      "student_count": 1,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0018",
+      "duration_minutes": 120,
+      "student_count": 30,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0019",
+      "duration_minutes": 120,
+      "student_count": 33,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0020",
+      "duration_minutes": 120,
+      "student_count": 21,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0021",
+      "duration_minutes": 120,
+      "student_count": 11,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0022",
+      "duration_minutes": 120,
+      "student_count": 20,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0023",
+      "duration_minutes": 120,
+      "student_count": 20,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0024",
+      "duration_minutes": 120,
+      "student_count": 33,
+      "room_exclusive": false
+    },
+    {
+      "exam_id": "0025",
+      "duration_minutes": 120,
+      "student_count": 35,
+      "room_exclusive": false
+    }
+  ]
+}

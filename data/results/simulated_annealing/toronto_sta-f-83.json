@@ -1,0 +1,9 @@
+{
+  "dataset": "sta-f-83",
+  "slots": 13,
+  "target_slots": 13,
+  "penalty": 157.209,
+  "pi_best_ref": 157.0,
+  "valid": true,
+  "time_ms": 19.73
+}

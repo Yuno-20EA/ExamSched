@@ -1,0 +1,11 @@
+{
+  "dataset": "set12",
+  "slots": 13,
+  "target_slots": 12,
+  "penalty": 5.885,
+  "hard_violations": 2,
+  "rooms_feasible": true,
+  "min_cut_slots": 0,
+  "time_ms": 7.66,
+  "room_alloc_ms": 5.41
+}

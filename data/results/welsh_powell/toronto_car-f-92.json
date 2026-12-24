@@ -1,0 +1,7 @@
+{
+  "dataset": "car-f-92",
+  "slots": 32,
+  "penalty": 10.615,
+  "valid": true,
+  "time_ms": 1.91
+}

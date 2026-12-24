@@ -1,0 +1,9 @@
+{
+  "dataset": "ute-s-92",
+  "slots": 10,
+  "target_slots": 10,
+  "penalty": 27.092,
+  "pi_best_ref": 24.4,
+  "valid": true,
+  "time_ms": 33.61
+}
