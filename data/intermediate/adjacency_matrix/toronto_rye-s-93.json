@@ -1,6 +1,0 @@
-{
-  "format": "csr_sparse_only",
-  "size": 486,
-  "nnz": 17744,
-  "note": "Dense matrix omitted for |V| > 200 to keep files compact; see conflict_graph/ CSR."
-}

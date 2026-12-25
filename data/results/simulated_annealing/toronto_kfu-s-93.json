@@ -1,9 +1,0 @@
-{
-  "dataset": "kfu-s-93",
-  "slots": 20,
-  "target_slots": 20,
-  "penalty": 15.235,
-  "pi_best_ref": 13.0,
-  "valid": true,
-  "time_ms": 95.62
-}
