@@ -1,5 +1,5 @@
 {
-  "name": "ExamSched — Đề tài 20 (VJU-VNU)",
-  "description": "ExamSched (Đề tài 20) — Hệ thống Lập lịch thi, Phân phòng & Coi thi (Toán rời rạc VJU-VNU)",
+  "name": "ExamSched ",
+  "description": "ExamSched — Hệ thống Lập lịch thi, Phân phòng & Coi thi (Toán rời rạc)",
   "requestFramePermissions": []
 }
