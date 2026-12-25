@@ -33,6 +33,9 @@ graphify-out/
 !.env.example
 data/raw/
 data/runs/
+data/intermediate/
+data/processed/
+data/results/
 *.pem
 *.key
 
