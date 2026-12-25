@@ -48,9 +48,9 @@ export function RolePortal({
     <section className="space-y-8 pt-4">
       {/* Calm, Student-only Left-aligned Hero */}
       <div className="relative space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="font-mono text-xs font-medium tracking-[0.14em] text-accent-primary">
-            TRA CỨU LỊCH THI CÁ NHÂN
+        <div className="relative z-30 flex flex-wrap items-center justify-between gap-4">
+          <p className="text-xs font-medium text-accent-primary">
+            Tra cứu lịch thi cá nhân
           </p>
           {lightingControl && <div className="shrink-0">{lightingControl}</div>}
         </div>

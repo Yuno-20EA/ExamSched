@@ -114,6 +114,9 @@ export function OwnerSettingsPanel({ onPendingCountChange, onOpenProofSubmit }: 
     }
   }, [])
 
+  const onPendingCountRef = useRef(onPendingCountChange)
+  onPendingCountRef.current = onPendingCountChange
+
   const loadQueue = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -121,13 +124,13 @@ export function OwnerSettingsPanel({ onPendingCountChange, onOpenProofSubmit }: 
       const data = await fetchProofQueue()
       setRequests(data.requests)
       setVerified(data.verified_teachers)
-      onPendingCountChange?.(data.pending_count)
+      onPendingCountRef.current?.(data.pending_count)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được danh sách hồ sơ xác minh.')
     } finally {
       setLoading(false)
     }
-  }, [onPendingCountChange])
+  }, [])
 
   useEffect(() => {
     void loadQueue()

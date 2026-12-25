@@ -313,7 +313,7 @@ export async function logoutTeacherSession(): Promise<void> {
 
 // Teacher-protected endpoints
 export function autoAllocateFromFile(params: {
-  format: 'simple' | 'toronto' | 'itc2007'
+  format: 'simple' | 'toronto' | 'itc2007' | 'json' | 'auto'
   name: string
   roomCount: number
   roomCapacity: number
@@ -321,6 +321,7 @@ export function autoAllocateFromFile(params: {
   maxDays: number
   anonymize: boolean
   publish: boolean
+  augmentRooms?: boolean
   primaryFile: File
   secondaryFile?: File | null
 }): Promise<AutoAllocateResponse> {
@@ -333,6 +334,9 @@ export function autoAllocateFromFile(params: {
   form.append('max_days', String(params.maxDays))
   form.append('anonymize', String(params.anonymize))
   form.append('publish', String(params.publish))
+  if (params.augmentRooms) {
+    form.append('augment_rooms', 'true')
+  }
   form.append('primary_file', params.primaryFile)
   if (params.secondaryFile) {
     form.append('secondary_file', params.secondaryFile)

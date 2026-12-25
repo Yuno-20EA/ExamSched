@@ -69,52 +69,110 @@ function parseCsvRows(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim().length > 0))
 }
 
+export interface TorontoParseOptions {
+  anonymize?: boolean
+  salt?: string
+}
+
+export function isLikelyTorontoCrsText(text: string): boolean {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0)
+    .slice(0, 30)
+  if (lines.length === 0) return false
+  return lines.every((line) => {
+    const parts = line.split(/\s+/)
+    return parts.length === 2 && /^\d+$/.test(parts[1])
+  })
+}
+
+export function orderTorontoPairFiles(
+  fileA: { originalname: string; text: string },
+  fileB: { originalname: string; text: string },
+): { crs: { originalname: string; text: string }; stu: { originalname: string; text: string }; swapped: boolean } {
+  const nameA = fileA.originalname.toLowerCase()
+  const nameB = fileB.originalname.toLowerCase()
+  const aIsCrsExt = nameA.endsWith('.crs')
+  const bIsCrsExt = nameB.endsWith('.crs')
+  const aIsStuExt = nameA.endsWith('.stu')
+  const bIsStuExt = nameB.endsWith('.stu')
+
+  if ((aIsStuExt && bIsCrsExt) || (!aIsCrsExt && bIsCrsExt)) {
+    return { crs: fileB, stu: fileA, swapped: true }
+  }
+  if ((aIsCrsExt && bIsStuExt) || (aIsCrsExt && !bIsCrsExt)) {
+    return { crs: fileA, stu: fileB, swapped: false }
+  }
+  // Fallback: sniff content when both are .txt or non-standard extensions
+  const aLooksCrs = isLikelyTorontoCrsText(fileA.text)
+  const bLooksCrs = isLikelyTorontoCrsText(fileB.text)
+  if (!aLooksCrs && bLooksCrs) {
+    return { crs: fileB, stu: fileA, swapped: true }
+  }
+  return { crs: fileA, stu: fileB, swapped: false }
+}
+
 export function parseTorontoTexts(
   name: string,
   crsText: string,
   stuText: string,
   numSlots = 45,
   seed = 42,
+  options: TorontoParseOptions = {},
 ): ProblemInstance {
+  const anonymize = Boolean(options.anonymize)
+  const salt = options.salt ?? 'vju-examsched-2026'
   const courseCounts = new Map<string, number>()
-  const crsLines = crsText.split(/\r?\n/)
+  const crsLines = crsText.replace(/^\uFEFF/, '').split(/\r?\n/)
   for (let i = 0; i < crsLines.length; i++) {
     const line = crsLines[i].trim()
     if (!line) continue
     const parts = line.split(/\s+/)
     if (parts.length < 2) {
-      throw new ParserError(`.crs line ${i + 1}: expected '<exam_id> <count>', got ${JSON.stringify(line)}`)
+      throw new ParserError(
+        `Tệp .crs dòng ${i + 1}: cần định dạng "<mã_môn> <số_SV>", nhận được ${JSON.stringify(line)}. (Kiểm tra lại xem bạn có chọn nhầm tệp .stu vào ô .crs không.)`,
+      )
     }
     const examId = parts[0]
     if (!/^-?\d+$/.test(parts[1])) {
-      throw new ParserError(`.crs line ${i + 1}: invalid student count ${JSON.stringify(parts[1])}`)
+      throw new ParserError(
+        `Tệp .crs dòng ${i + 1}: số sinh viên không hợp lệ (${JSON.stringify(parts[1])}).`,
+      )
     }
     const count = Number.parseInt(parts[1], 10)
-    if (count < 0) throw new ParserError(`.crs line ${i + 1}: negative student count ${count}`)
+    if (count < 0) {
+      throw new ParserError(`Tệp .crs dòng ${i + 1}: số sinh viên không được âm (${count}).`)
+    }
     if (courseCounts.has(examId)) {
-      throw new ParserError(`.crs line ${i + 1}: duplicate exam_id ${JSON.stringify(examId)}`)
+      throw new ParserError(`Tệp .crs dòng ${i + 1}: trùng mã môn ${JSON.stringify(examId)}.`)
     }
     courseCounts.set(examId, count)
   }
 
   if (courseCounts.size === 0) {
-    throw new ParserError('.crs input contains no courses')
+    throw new ParserError('Tệp .crs không có môn thi nào.')
   }
 
-  const examStudents = new Map<string, string[]>()
-  for (const eid of courseCounts.keys()) examStudents.set(eid, [])
+  const examStudents = new Map<string, Set<string>>()
+  for (const eid of courseCounts.keys()) examStudents.set(eid, new Set())
 
-  const stuLines = stuText.split(/\r?\n/)
+  const stuLines = stuText.replace(/^\uFEFF/, '').split(/\r?\n/)
+  let stuCount = 0
   for (let i = 0; i < stuLines.length; i++) {
     const line = stuLines[i].trim()
     if (!line) continue
-    const sid = `S${String(i + 1).padStart(6, '0')}`
+    stuCount++
+    const rawSid = `S${String(stuCount).padStart(6, '0')}`
+    const sid = anonymize ? anonymizeIdentifier(rawSid, salt) : rawSid
     for (const eid of line.split(/\s+/)) {
-      const list = examStudents.get(eid)
-      if (!list) {
-        throw new ParserError(`.stu line ${i + 1}: unknown exam_id ${JSON.stringify(eid)}`)
+      const set = examStudents.get(eid)
+      if (!set) {
+        throw new ParserError(
+          `Tệp .stu dòng ${i + 1}: mã môn ${JSON.stringify(eid)} không tồn tại trong tệp .crs đi kèm.`,
+        )
       }
-      list.push(sid)
+      set.add(sid)
     }
   }
 
@@ -123,7 +181,7 @@ export function parseTorontoTexts(
     course_code: eid,
     course_name: `Course ${eid}`,
     duration_minutes: 120,
-    student_ids: examStudents.get(eid) ?? [],
+    student_ids: Array.from(examStudents.get(eid) ?? []),
     fixed_slot: null,
     lecturer_ids: [],
     requires_accessible_room: false,
@@ -150,12 +208,25 @@ const BINARY_CONSTRAINT_MAP: Record<string, HardConstraintKind> = {
   EXAM_COINCIDENCE: 'COINCIDENCE',
 }
 
+export interface Itc2007ParseOptions {
+  allowZeroDuration?: boolean
+  slotsPerDay?: number
+  anonymize?: boolean
+  salt?: string
+}
+
 export function parseItc2007Text(
   name: string,
   text: string,
   seed = 42,
   allowZeroDuration = false,
+  options: Itc2007ParseOptions = {},
 ): ProblemInstance {
+  const effectiveAllowZero = Boolean(options.allowZeroDuration ?? allowZeroDuration)
+  const slotsPerDay = Math.min(6, Math.max(1, Math.round(options.slotsPerDay ?? 3) || 3))
+  const anonymize = Boolean(options.anonymize)
+  const salt = options.salt ?? 'vju-examsched-2026'
+
   let section: string | null = null
   const examDurations: number[] = []
   const examStudents: string[][] = []
@@ -163,7 +234,7 @@ export function parseItc2007Text(
   let numPeriods = 0
   const hardConstraints: HardConstraint[] = []
 
-  const lines = text.split(/\r?\n/)
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
     const lineNo = i + 1
@@ -183,56 +254,61 @@ export function parseItc2007Text(
         .filter((p) => p.length > 0)
       if (parts.length === 0) continue
       if (!/^-?\d+$/.test(parts[0])) {
-        throw new ParserError(`ITC line ${lineNo}: invalid duration ${JSON.stringify(parts[0])}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: thời lượng không hợp lệ (${JSON.stringify(parts[0])}).`)
       }
       const duration = Number.parseInt(parts[0], 10)
-      if (duration < 0 || (duration === 0 && !allowZeroDuration)) {
-        throw new ParserError(`ITC line ${lineNo}: duration must be > 0, got ${duration}`)
+      if (duration < 0 || (duration === 0 && !effectiveAllowZero)) {
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: thời lượng phải > 0, nhận được ${duration}.`)
       }
       examDurations.push(duration > 0 ? duration : 1)
-      examStudents.push(parts.slice(1).map((sid) => `S${sid}`))
+      const dedup = new Set<string>()
+      for (const sid of parts.slice(1)) {
+        const rawSid = `S${sid}`
+        dedup.add(anonymize ? anonymizeIdentifier(rawSid, salt) : rawSid)
+      }
+      examStudents.push(Array.from(dedup))
     } else if (section === 'PERIODS') {
       numPeriods++
     } else if (section === 'ROOMS') {
       const parts = line.split(',').map((p) => p.trim())
       if (parts.length < 2) {
-        throw new ParserError(`ITC line ${lineNo}: expected '<capacity>, <penalty>'`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: mục [Rooms] cần định dạng "<sức_chứa>, <hệ_số_phạt>".`)
       }
       if (!/^-?\d+$/.test(parts[0])) {
-        throw new ParserError(`ITC line ${lineNo}: invalid capacity ${JSON.stringify(parts[0])}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: sức chứa phòng không hợp lệ (${JSON.stringify(parts[0])}).`)
       }
       const cap = Number.parseInt(parts[0], 10)
       if (cap <= 0) {
-        throw new ParserError(`ITC line ${lineNo}: room capacity must be > 0, got ${cap}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: sức chứa phòng phải > 0, nhận được ${cap}.`)
       }
       const rid = `R${rooms.length}`
       rooms.push({ room_id: rid, name: `Room ${rid}`, capacity: cap, is_accessible: false, building: '' })
     } else if (section === 'PERIODHARDCONSTRAINTS') {
       const parts = line.split(',').map((p) => p.trim())
       if (parts.length < 3) {
-        throw new ParserError(`ITC line ${lineNo}: invalid period hard constraint ${JSON.stringify(line)}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: ràng buộc ca không hợp lệ (${JSON.stringify(line)}).`)
       }
       const [e1, kindRaw, e2] = [parts[0], parts[1].toUpperCase(), parts[2]]
       const mappedKind = BINARY_CONSTRAINT_MAP[kindRaw]
       if (!mappedKind) {
-        throw new ParserError(`ITC line ${lineNo}: unknown constraint ${JSON.stringify(kindRaw)}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: loại ràng buộc không hỗ trợ (${JSON.stringify(kindRaw)}).`)
       }
       hardConstraints.push({ kind: mappedKind, exam_a: `E${e1}`, exam_b: `E${e2}` })
     } else if (section === 'ROOMHARDCONSTRAINTS') {
       const parts = line.split(',').map((p) => p.trim())
       if (parts.length < 2) {
-        throw new ParserError(`ITC line ${lineNo}: invalid room hard constraint ${JSON.stringify(line)}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: ràng buộc phòng không hợp lệ (${JSON.stringify(line)}).`)
       }
       const kindRaw = parts[1].toUpperCase()
       if (kindRaw !== 'ROOM_EXCLUSIVE') {
-        throw new ParserError(`ITC line ${lineNo}: unknown room constraint ${JSON.stringify(kindRaw)}`)
+        throw new ParserError(`Tệp ITC 2007 dòng ${lineNo}: ràng buộc phòng không hỗ trợ (${JSON.stringify(kindRaw)}).`)
       }
       hardConstraints.push({ kind: 'ROOM_EXCLUSIVE', exam_a: `E${parts[0]}`, exam_b: null })
     }
   }
 
   if (examDurations.length === 0) {
-    throw new ParserError('ITC 2007 input contains no [Exams] entries')
+    throw new ParserError('Tệp ITC 2007 không có dữ liệu trong mục [Exams].')
   }
 
   const roomExclusiveIds = new Set(
@@ -255,11 +331,148 @@ export function parseItc2007Text(
     exams,
     rooms,
     num_slots: Math.max(numPeriods, 1),
-    slots_per_day: 3,
+    slots_per_day: slotsPerDay,
     special_needs: [],
     invigilators: [],
     hard_constraints: hardConstraints,
     seed,
+  }
+}
+
+export function detectUploadedFormat(
+  primaryName: string,
+  secondaryName: string | undefined,
+  primaryTextHead: string,
+): 'simple' | 'toronto' | 'itc2007' | 'json' {
+  const p = primaryName.toLowerCase()
+  const s = (secondaryName ?? '').toLowerCase()
+  if (p.endsWith('.crs') || p.endsWith('.stu') || s.endsWith('.crs') || s.endsWith('.stu')) {
+    return 'toronto'
+  }
+  if (p.endsWith('.exam') || /^\[exams\s*:/im.test(primaryTextHead)) {
+    return 'itc2007'
+  }
+  if (p.endsWith('.json')) {
+    return 'json'
+  }
+  if (p.endsWith('.txt') && secondaryName && isLikelyTorontoCrsText(primaryTextHead)) {
+    return 'toronto'
+  }
+  return 'simple'
+}
+
+export function parseProblemInstanceJson(
+  raw: unknown,
+  fallbackName = 'uploaded_json',
+  anonymizeOverride?: boolean,
+): ProblemInstance {
+  const payload = raw as {
+    name?: string
+    exams?: Array<{
+      exam_id?: string
+      course_code?: string
+      course_name?: string
+      duration_minutes?: number
+      student_ids?: string[]
+      fixed_slot?: number | null
+      lecturer_ids?: string[]
+      requires_accessible_room?: boolean
+      room_exclusive?: boolean
+    }>
+    rooms?: Array<{
+      room_id?: string
+      name?: string
+      capacity?: number
+      is_accessible?: boolean
+      building?: string
+    }>
+    special_needs?: Array<{
+      student_id?: string
+      needs_separate_room?: boolean
+      extra_time_ratio?: number
+      no_two_exams_same_day?: boolean
+    }>
+    invigilators?: Array<{
+      invigilator_id?: string
+      name?: string
+      unavailable_slots?: number[]
+      taught_exam_ids?: string[]
+      min_shifts?: number
+      max_shifts?: number
+    }>
+    hard_constraints?: HardConstraint[]
+    num_slots?: number
+    slots_per_day?: number
+    seed?: number
+    anonymize?: boolean
+  }
+
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.exams) || payload.exams.length === 0) {
+    throw new ParserError('Tệp JSON cần chứa danh sách "exams" không rỗng theo chuẩn ExamSched.')
+  }
+  const anonymize = anonymizeOverride ?? Boolean(payload.anonymize)
+  const exams: Exam[] = payload.exams.map((e, idx) => {
+    const eid = String(e.exam_id ?? '').trim()
+    if (!eid) throw new ParserError(`Tệp JSON mục exams[${idx}]: thiếu exam_id.`)
+    const dedup = new Set<string>()
+    for (const s of Array.isArray(e.student_ids) ? e.student_ids : []) {
+      const clean = String(s).trim()
+      if (!clean) continue
+      dedup.add(anonymize ? anonymizeIdentifier(clean) : clean)
+    }
+    const dur = Number(e.duration_minutes ?? 90)
+    return {
+      exam_id: eid,
+      course_code: String(e.course_code ?? eid),
+      course_name: String(e.course_name ?? eid),
+      duration_minutes: Number.isFinite(dur) && dur > 0 ? dur : 90,
+      student_ids: Array.from(dedup),
+      fixed_slot: typeof e.fixed_slot === 'number' ? e.fixed_slot : null,
+      lecturer_ids: (e.lecturer_ids ?? []).map((l) => (anonymize ? anonymizeIdentifier(String(l)) : String(l))),
+      requires_accessible_room: Boolean(e.requires_accessible_room),
+      room_exclusive: Boolean(e.room_exclusive),
+    }
+  })
+
+  const rooms: Room[] = (payload.rooms ?? []).map((r, idx) => {
+    const rid = String(r.room_id ?? `R${idx}`).trim() || `R${idx}`
+    const cap = Number(r.capacity ?? 40)
+    if (!Number.isFinite(cap) || cap <= 0) {
+      throw new ParserError(`Tệp JSON mục rooms[${idx}]: sức chứa phòng phải > 0.`)
+    }
+    return {
+      room_id: rid,
+      name: String(r.name ?? rid),
+      capacity: cap,
+      is_accessible: Boolean(r.is_accessible),
+      building: String(r.building ?? ''),
+    }
+  })
+
+  return {
+    name: String(payload.name ?? '').trim() || fallbackName,
+    num_slots: Math.max(1, Number(payload.num_slots ?? 30) || 30),
+    slots_per_day: Math.min(6, Math.max(1, Number(payload.slots_per_day ?? 3) || 3)),
+    seed: Number(payload.seed ?? 42) || 42,
+    exams,
+    rooms,
+    special_needs: (payload.special_needs ?? []).map((sn) => ({
+      student_id: anonymize ? anonymizeIdentifier(String(sn.student_id ?? '')) : String(sn.student_id ?? ''),
+      needs_separate_room: Boolean(sn.needs_separate_room),
+      extra_time_ratio: Number(sn.extra_time_ratio ?? 0),
+      no_two_exams_same_day: Boolean(sn.no_two_exams_same_day),
+    })),
+    invigilators: (payload.invigilators ?? []).map((inv, idx) => ({
+      invigilator_id: anonymize
+        ? anonymizeIdentifier(String(inv.invigilator_id ?? `INV_${idx}`))
+        : String(inv.invigilator_id ?? `INV_${idx}`),
+      name: anonymize ? 'Anonymous' : String(inv.name ?? `INV_${idx}`),
+      unavailable_slots: new Set(inv.unavailable_slots ?? []),
+      taught_exam_ids: new Set(inv.taught_exam_ids ?? []),
+      min_shifts: Number(inv.min_shifts ?? 0) || 0,
+      max_shifts: Number(inv.max_shifts ?? 10) || 10,
+    })),
+    hard_constraints: Array.isArray(payload.hard_constraints) ? payload.hard_constraints : [],
   }
 }
 
@@ -449,20 +662,20 @@ function pickColIndex(headers: string[], candidates: string[]): number {
   return -1
 }
 
-export function buildDefaultRooms(count: number, capacity: number): Room[] {
+export function buildDefaultRooms(count: number, capacity: number, prefix = 'P', label = 'Phòng'): Room[] {
   const safeCount = Math.min(50, Math.max(1, Math.round(count) || 5))
   const safeCap = Math.min(500, Math.max(10, Math.round(capacity) || 40))
   const rooms: Room[] = []
   for (let i = 0; i < safeCount; i++) {
     const floor = Math.floor(i / 5) + 1
     const num = (i % 5) + 1
-    const id = `P.${floor}0${num}`
+    const id = `${prefix}.${floor}0${num}`
     rooms.push({
       room_id: id,
-      name: `Phòng ${id}`,
+      name: `${label} ${id}`,
       capacity: safeCap,
       is_accessible: i === 0,
-      building: `Khu A`,
+      building: prefix === 'DP' ? 'Dự phòng' : `Khu A`,
     })
   }
   return rooms
@@ -566,8 +779,8 @@ export function parseSimpleExamFile(
   if (rows.length < 2) {
     throw new ParserError('Tệp cần có ít nhất 1 dòng tiêu đề và 1 dòng dữ liệu môn thi.')
   }
-  if (rows.length > 5001) {
-    throw new ParserError('Tệp vượt quá giới hạn 5.000 dòng. Vui lòng tách nhỏ dữ liệu.')
+  if (rows.length > 50001) {
+    throw new ParserError('Tệp vượt quá giới hạn 50.000 dòng. Vui lòng tách nhỏ dữ liệu hoặc dùng định dạng Toronto (.crs + .stu).')
   }
 
   const headers = rows[0]

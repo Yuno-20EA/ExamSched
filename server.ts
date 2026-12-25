@@ -57,10 +57,14 @@ import type {
 } from './server/models.js'
 import {
   anonymizeIdentifier,
+  buildDefaultRooms,
+  detectUploadedFormat,
+  orderTorontoPairFiles,
   ParserError,
   parseEnrollmentsCsv,
   parseExcelWorkbook,
   parseItc2007Text,
+  parseProblemInstanceJson,
   parseRoomsCsv,
   parseSimpleExamFile,
   parseTorontoTexts,
@@ -298,6 +302,8 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
     }
   }
   pairs.sort((a, b) => Number(a.resolved) - Number(b.resolved) || b.shared_students - a.shared_students)
+  const studentFlowsTotal = pairs.length
+  const studentConflictsTotal = pairs.filter((p) => !p.resolved).length
   const studentFlows = pairs.slice(0, 14)
 
   const invById = new Map(record.instance.invigilators.map((iv) => [iv.invigilator_id, iv]))
@@ -325,11 +331,12 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
     let hasConflict = false
     let conflictNote = 'An toàn — không trùng ca trực'
 
-    const seenSlots = new Set<number>()
+    const seenSlotRoom = new Map<number, string>()
     for (const item of list) {
-      if (seenSlots.has(item.slot_id)) {
+      const prevRoom = seenSlotRoom.get(item.slot_id)
+      if (prevRoom !== undefined && prevRoom !== item.room_id) {
         hasConflict = true
-        conflictNote = `Trùng 2 phòng trong Ngày ${item.day} · Ca ${item.slot_in_day}`
+        conflictNote = `Trùng 2 phòng (${prevRoom} & ${item.room_id}) trong Ngày ${item.day} · Ca ${item.slot_in_day}`
         break
       }
       if (invMeta?.unavailable_slots.has(item.slot_id)) {
@@ -342,7 +349,7 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
         conflictNote = `Gác đúng môn mình dạy (${item.course_code})`
         break
       }
-      seenSlots.add(item.slot_id)
+      seenSlotRoom.set(item.slot_id, item.room_id)
     }
 
     invigilatorFlows.push({
@@ -434,8 +441,10 @@ function buildFlowDiagrams(record: RunRecord): FlowDiagramResponse {
     slots_per_day: slotsPerDay,
     total_capacity: totalRoomCapacity,
     student_flows: studentFlows,
+    student_flows_total: studentFlowsTotal,
+    student_conflicts_total: studentConflictsTotal,
     invigilator_flows: invigilatorFlows.slice(0, 12),
-    room_bottlenecks: roomBottlenecks.slice(0, 10),
+    room_bottlenecks: roomBottlenecks,
     room_flow_links: roomFlowLinks,
   }
 }
@@ -757,7 +766,7 @@ async function startServer(): Promise<void> {
         return
       }
 
-      const mode = String(req.body.format ?? 'simple')
+      const rawMode = String(req.body.format ?? 'auto').toLowerCase()
       const rawName = String(req.body.name ?? '').trim() || primary.originalname.replace(/\.[^.]+$/, '') || 'lich_thi'
       const defaultRoomCount = Number.parseInt(String(req.body.room_count ?? '5'), 10) || 5
       const defaultRoomCapacity = Number.parseInt(String(req.body.room_capacity ?? '40'), 10) || 40
@@ -766,26 +775,80 @@ async function startServer(): Promise<void> {
       const maxSlots = Math.max(3, maxDays * slotsPerDay)
       const anonymize = String(req.body.anonymize ?? 'true').toLowerCase() !== 'false'
       const publishNow = String(req.body.publish ?? 'false').toLowerCase() === 'true'
+      const augmentRooms = String(req.body.augment_rooms ?? 'false').toLowerCase() === 'true'
 
       try {
+        const primaryHead = primary.buffer.subarray(0, 4096).toString('utf8')
+        const detectedFormat = detectUploadedFormat(primary.originalname, secondary?.originalname, primaryHead)
+        const mode = rawMode === 'auto' ? detectedFormat : rawMode
+
         let inst: ProblemInstance
-        let parseMode: 'counts' | 'enrollments' | 'toronto' | 'itc2007' = 'counts'
+        let parseMode: 'counts' | 'enrollments' | 'toronto' | 'itc2007' | 'json' = 'counts'
+        let usedDefaultRooms = false
+        let augmentedRooms = false
+        const notes: string[] = []
+
         if (mode === 'toronto') {
           if (!secondary) {
-            res.status(422).json({ detail: 'Định dạng Toronto cần cả 2 tệp .crs và .stu.' })
+            res.status(422).json({
+              detail: 'Định dạng Toronto cần đủ cả 2 tệp (.crs và .stu). Vui lòng chọn thêm tệp còn lại.',
+            })
             return
           }
-          inst = parseTorontoTexts(
-            rawName,
-            primary.buffer.toString('utf8'),
-            secondary.buffer.toString('utf8'),
-            maxSlots,
+          const ordered = orderTorontoPairFiles(
+            { originalname: primary.originalname, text: primary.buffer.toString('utf8') },
+            { originalname: secondary.originalname, text: secondary.buffer.toString('utf8') },
           )
+          if (ordered.swapped) {
+            notes.push('Hệ thống đã tự sắp lại đúng thứ tự tệp .crs và .stu.')
+          }
+          inst = parseTorontoTexts(rawName, ordered.crs.text, ordered.stu.text, maxSlots, 42, { anonymize })
           inst.slots_per_day = slotsPerDay
+          if (inst.rooms.length === 0) {
+            inst.rooms = buildDefaultRooms(defaultRoomCount, defaultRoomCapacity)
+            usedDefaultRooms = true
+            notes.push(
+              `Bộ Toronto không chứa danh sách phòng nên đã dùng ${inst.rooms.length} phòng mặc định × ${defaultRoomCapacity} chỗ.`,
+            )
+          }
           parseMode = 'toronto'
         } else if (mode === 'itc2007') {
-          inst = parseItc2007Text(rawName, primary.buffer.toString('utf8'))
+          inst = parseItc2007Text(rawName, primary.buffer.toString('utf8'), 42, false, {
+            slotsPerDay,
+            anonymize,
+          })
+          if (inst.rooms.length === 0) {
+            inst.rooms = buildDefaultRooms(defaultRoomCount, defaultRoomCapacity)
+            usedDefaultRooms = true
+            notes.push(`Tệp ITC 2007 không có [Rooms] nên đã dùng ${inst.rooms.length} phòng mặc định.`)
+          } else if (augmentRooms) {
+            const backup = buildDefaultRooms(defaultRoomCount, defaultRoomCapacity, 'DP', 'Dự phòng')
+            inst.rooms = [...inst.rooms, ...backup]
+            augmentedRooms = true
+            notes.push(`Đã giữ nguyên [Rooms] gốc và bổ sung thêm ${backup.length} phòng dự phòng (${defaultRoomCapacity} chỗ/phòng).`)
+          }
           parseMode = 'itc2007'
+        } else if (mode === 'json') {
+          let parsedJson: unknown
+          try {
+            parsedJson = JSON.parse(primary.buffer.toString('utf8'))
+          } catch {
+            res.status(422).json({ detail: 'Tệp JSON không hợp lệ hoặc bị hỏng cấu trúc.' })
+            return
+          }
+          inst = parseProblemInstanceJson(parsedJson, rawName, anonymize)
+          inst.slots_per_day = slotsPerDay
+          if (inst.rooms.length === 0) {
+            inst.rooms = buildDefaultRooms(defaultRoomCount, defaultRoomCapacity)
+            usedDefaultRooms = true
+            notes.push(`Tệp JSON chưa có danh sách phòng nên đã dùng ${inst.rooms.length} phòng mặc định.`)
+          } else if (augmentRooms) {
+            const backup = buildDefaultRooms(defaultRoomCount, defaultRoomCapacity, 'DP', 'Dự phòng')
+            inst.rooms = [...inst.rooms, ...backup]
+            augmentedRooms = true
+            notes.push(`Đã bổ sung thêm ${backup.length} phòng dự phòng.`)
+          }
+          parseMode = 'json'
         } else {
           const parsed = parseSimpleExamFile(primary.buffer, primary.originalname, {
             name: rawName,
@@ -900,6 +963,10 @@ async function startServer(): Promise<void> {
           published: publishNow,
           room_count: inst.rooms.length,
           total_capacity: inst.rooms.reduce((s, r) => s + r.capacity, 0),
+          used_default_rooms: usedDefaultRooms,
+          augmented_rooms: augmentedRooms,
+          detected_format: mode as 'simple' | 'toronto' | 'itc2007' | 'json',
+          notes,
         })
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Không xử lý được tệp lịch thi.'
@@ -1052,17 +1119,23 @@ async function startServer(): Promise<void> {
         let inst: ProblemInstance
         if (format === 'toronto') {
           if (!secondary) {
-            res.status(422).json({ detail: 'Toronto format requires both .crs and .stu files' })
+            res.status(422).json({ detail: 'Định dạng Toronto cần đủ cả 2 tệp .crs và .stu.' })
             return
           }
-          inst = parseTorontoTexts(
-            name,
-            primary.buffer.toString('utf8'),
-            secondary.buffer.toString('utf8'),
-            numSlots,
+          const ordered = orderTorontoPairFiles(
+            { originalname: primary.originalname, text: primary.buffer.toString('utf8') },
+            { originalname: secondary.originalname, text: secondary.buffer.toString('utf8') },
           )
+          inst = parseTorontoTexts(name, ordered.crs.text, ordered.stu.text, numSlots, 42, { anonymize })
+          inst.slots_per_day = slotsPerDay
+          if (inst.rooms.length === 0) {
+            inst.rooms = buildDefaultRooms(5, 40)
+          }
         } else if (format === 'itc2007') {
-          inst = parseItc2007Text(name, primary.buffer.toString('utf8'))
+          inst = parseItc2007Text(name, primary.buffer.toString('utf8'), 42, false, {
+            slotsPerDay,
+            anonymize,
+          })
         } else if (format === 'csv') {
           const exams = parseEnrollmentsCsv(primary.buffer.toString('utf8'), anonymize)
           const rooms = secondary ? parseRoomsCsv(secondary.buffer.toString('utf8')) : []

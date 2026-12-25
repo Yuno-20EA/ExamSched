@@ -11,6 +11,7 @@ import {
   Globe,
   Loader2,
   Upload,
+  X,
 } from 'lucide-react'
 import {
   autoAllocateFromFile,
@@ -64,15 +65,18 @@ export function TeacherAllocationStudio({
   onOpen3DRooms,
   busyOuter,
 }: Props) {
-  const [format, setFormat] = useState<'simple' | 'toronto' | 'itc2007'>('simple')
+  const [format, setFormat] = useState<'simple' | 'toronto' | 'itc2007' | 'json'>('simple')
+  const [formatOverride, setFormatOverride] = useState(false)
   const [primaryFile, setPrimaryFile] = useState<File | null>(null)
   const [secondaryFile, setSecondaryFile] = useState<File | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
   const [roomCount, setRoomCount] = useState(5)
   const [roomCapacity, setRoomCapacity] = useState(40)
   const [slotsPerDay, setSlotsPerDay] = useState(3)
   const [maxDays, setMaxDays] = useState(7)
   const [anonymize, setAnonymize] = useState(true)
   const [publishNow, setPublishNow] = useState(true)
+  const [augmentRooms, setAugmentRooms] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
 
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0)
@@ -83,10 +87,103 @@ export function TeacherAllocationStudio({
 
   const isRunning = busy || busyOuter
 
+  const applyIncomingFiles = (incomingList: FileList | File[] | null) => {
+    const files = incomingList ? Array.from(incomingList) : []
+    if (files.length === 0) return
+    setError(null)
+    setNotice(null)
+
+    const lower = (f: File) => f.name.toLowerCase()
+    const crsFile = files.find((f) => lower(f).endsWith('.crs'))
+    const stuFile = files.find((f) => lower(f).endsWith('.stu'))
+    const examFile = files.find((f) => lower(f).endsWith('.exam'))
+    const jsonFile = files.find((f) => lower(f).endsWith('.json'))
+
+    // Auto-pair Toronto files even when selected together in reverse order or one after another
+    if (crsFile || stuFile || (format === 'toronto' && files.length === 1 && lower(files[0]).endsWith('.txt'))) {
+      setFormat('toronto')
+      setFormatOverride(false)
+      if (crsFile && stuFile) {
+        setPrimaryFile(crsFile)
+        setSecondaryFile(stuFile)
+        return
+      }
+      if (crsFile) {
+        setPrimaryFile(crsFile)
+        if (format !== 'toronto') setSecondaryFile(null)
+        return
+      }
+      if (stuFile) {
+        setSecondaryFile(stuFile)
+        if (format !== 'toronto') setPrimaryFile(null)
+        return
+      }
+      // Single .txt while already in Toronto mode fills whichever slot is empty
+      if (!primaryFile) setPrimaryFile(files[0])
+      else setSecondaryFile(files[0])
+      return
+    }
+
+    if (examFile) {
+      setFormat('itc2007')
+      setFormatOverride(false)
+      setPrimaryFile(examFile)
+      setSecondaryFile(null)
+      return
+    }
+
+    if (jsonFile) {
+      setFormat('json')
+      setFormatOverride(false)
+      setPrimaryFile(jsonFile)
+      setSecondaryFile(null)
+      return
+    }
+
+    if (!formatOverride) {
+      setFormat('simple')
+    }
+    setPrimaryFile(files[0])
+    setSecondaryFile(null)
+  }
+
+  const handleManualFormatChange = (next: 'simple' | 'toronto' | 'itc2007' | 'json') => {
+    if (next === format) return
+    setFormat(next)
+    setFormatOverride(true)
+    setError(null)
+    setNotice(null)
+    // Clear incompatible files when switching formats manually
+    if (next !== 'toronto') {
+      setSecondaryFile(null)
+    }
+    if (primaryFile) {
+      const name = primaryFile.name.toLowerCase()
+      const matches =
+        (next === 'toronto' && (name.endsWith('.crs') || name.endsWith('.txt'))) ||
+        (next === 'itc2007' && (name.endsWith('.exam') || name.endsWith('.txt'))) ||
+        (next === 'json' && name.endsWith('.json')) ||
+        (next === 'simple' && (name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv')))
+      if (!matches) setPrimaryFile(null)
+    }
+  }
+
+  const torontoMissingStu = format === 'toronto' && Boolean(primaryFile) && !secondaryFile
+  const torontoMissingCrs = format === 'toronto' && !primaryFile && Boolean(secondaryFile)
+  const canSubmit = Boolean(primaryFile) && (format !== 'toronto' || Boolean(secondaryFile))
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!primaryFile) {
-      setError('Vui lòng chọn tệp lịch thi (.xlsx hoặc .csv) trước khi chạy.')
+      setError(
+        format === 'toronto'
+          ? 'Vui lòng chọn cả 2 tệp Toronto (.crs và .stu) trước khi chạy.'
+          : 'Vui lòng chọn tệp lịch thi (.xlsx, .csv, .crs/.stu, .exam hoặc .json) trước khi chạy.',
+      )
+      return
+    }
+    if (format === 'toronto' && !secondaryFile) {
+      setError('Bộ dữ liệu Toronto cần đủ cả 2 tệp .crs và .stu. Vui lòng chọn thêm tệp .stu đi kèm.')
       return
     }
     setBusy(true)
@@ -99,7 +196,7 @@ export function TeacherAllocationStudio({
 
     try {
       const res = await autoAllocateFromFile({
-        format,
+        format: formatOverride ? format : 'auto',
         name: primaryFile.name.replace(/\.[^.]+$/, ''),
         roomCount,
         roomCapacity,
@@ -107,6 +204,7 @@ export function TeacherAllocationStudio({
         maxDays,
         anonymize,
         publish: publishNow,
+        augmentRooms: (format === 'itc2007' || format === 'json') ? augmentRooms : false,
         primaryFile,
         secondaryFile,
       })
@@ -117,9 +215,17 @@ export function TeacherAllocationStudio({
       if (res.published) {
         onPublished(res.run.run_id)
       }
+      const extraNotes = (res.notes ?? []).length > 0 ? ` ${res.notes!.join(' ')}` : ''
+      const deficits = res.run.room_allocation?.min_cut_diagnostics.length ?? 0
+      const deficitHint =
+        deficits > 0
+          ? ` Còn ${deficits} ca thiếu ghế — tăng số phòng/sức chứa hoặc bật bổ sung phòng dự phòng rồi chạy lại.`
+          : ''
       setNotice(
-        `Đã chia phòng xong cho ${res.run.graph_stats.num_exams} môn (${res.room_count} phòng · tổng ${res.total_capacity} chỗ).` +
-          (res.published ? ' Lịch đã được công bố cho sinh viên.' : ' Đang lưu dạng bản nháp.'),
+        `Đã xử lý xong ${res.run.graph_stats.num_exams} môn (${res.room_count} phòng · tổng ${res.total_capacity} chỗ).` +
+          (res.published ? ' Lịch đã được công bố cho sinh viên.' : ' Đang lưu dạng bản nháp.') +
+          extraNotes +
+          deficitHint,
       )
       window.setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -173,8 +279,8 @@ export function TeacherAllocationStudio({
       {/* Left-aligned Hero Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl space-y-2">
-          <p className="font-mono text-xs font-medium tracking-[0.12em] text-accent-primary">
-            TỰ PHÂN PHÒNG MỘT BƯỚC
+          <p className="text-xs font-medium text-accent-primary">
+            Tự phân phòng một bước
           </p>
           <h1
             className="font-display font-bold tracking-tight text-ink-primary leading-[1.08]"
@@ -183,9 +289,8 @@ export function TeacherAllocationStudio({
             Tải file lịch thi, tự chia phòng ngay.
           </h1>
           <p className="text-sm leading-relaxed text-ink-secondary">
-            Chỉ cần một file Excel hoặc CSV có cột <strong>Mã môn</strong> và{' '}
-            <strong>Số sinh viên</strong>. Hệ thống tự xếp ca, chia phòng theo sức chứa và vẽ sơ đồ
-            luồng thí sinh ngay bên dưới.
+            Chọn hoặc kéo-thả tệp <strong>Excel / CSV</strong> (Mã môn, Số sinh viên hoặc đăng ký theo MSSV), cặp tệp{' '}
+            <strong>Toronto (.crs + .stu)</strong>, tệp <strong>ITC 2007 (.exam)</strong> hoặc <strong>JSON</strong>. Hệ thống tự nhận diện, xếp ca và chia phòng ngay.
           </p>
         </div>
 
@@ -205,30 +310,108 @@ export function TeacherAllocationStudio({
         className="studio-glass rounded-2xl border border-hairline-strong bg-canvas-soft/80 p-6 space-y-5"
       >
         <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-          {/* Dropzone */}
-          <label
-            htmlFor="auto-allocate-file"
-            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-hairline-strong bg-canvas/70 px-6 py-8 text-center transition-colors hover:border-accent-primary"
-          >
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-accent-primary/35 bg-accent-primary/15 text-accent-primary">
-              <Upload className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-            </div>
-            <p className="text-sm font-semibold text-ink-primary">
-              {primaryFile ? primaryFile.name : 'Chọn file lịch thi (.xlsx, .csv)'}
-            </p>
-            <p className="max-w-sm text-xs text-ink-secondary">
-              {primaryFile
-                ? `${Math.max(1, Math.ceil(primaryFile.size / 1024))} KB · Bấm lại nếu muốn đổi tệp khác`
-                : 'Hỗ trợ cả bảng đơn giản (Mã môn, Số sinh viên) lẫn bảng đăng ký chi tiết theo từng MSSV.'}
-            </p>
-            <input
-              id="auto-allocate-file"
-              type="file"
-              accept={format === 'toronto' ? '.crs,.txt' : format === 'itc2007' ? '.exam,.txt' : '.xlsx,.xls,.csv'}
-              className="sr-only"
-              onChange={(e) => setPrimaryFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
+          {/* Dropzone (multi-file & auto-detect) */}
+          <div className="space-y-2.5">
+            <label
+              htmlFor="auto-allocate-file"
+              onDragOver={(e) => {
+                e.preventDefault()
+                setIsDragging(true)
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setIsDragging(false)
+                applyIncomingFiles(e.dataTransfer.files)
+              }}
+              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-7 text-center transition-colors ${
+                isDragging
+                  ? 'border-accent-primary bg-accent-primary/10'
+                  : 'border-hairline-strong bg-canvas/70 hover:border-accent-primary'
+              }`}
+            >
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-accent-primary/35 bg-accent-primary/15 text-accent-primary">
+                <Upload className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-ink-primary">
+                {format === 'toronto'
+                  ? 'Chọn hoặc thả cặp tệp Toronto (.crs + .stu)'
+                  : format === 'itc2007'
+                    ? 'Chọn hoặc thả tệp ITC 2007 (.exam)'
+                    : format === 'json'
+                      ? 'Chọn hoặc thả tệp dữ liệu (.json)'
+                      : 'Chọn hoặc thả tệp lịch thi'}
+              </p>
+              <p className="max-w-sm text-xs text-ink-secondary">
+                Hỗ trợ <strong>.xlsx, .csv, .crs + .stu, .exam, .json</strong>. Với bộ Toronto, bạn có thể chọn cùng lúc cả 2 tệp (không cần đúng thứ tự).
+              </p>
+              <input
+                id="auto-allocate-file"
+                type="file"
+                multiple
+                accept=".xlsx,.xls,.csv,.crs,.stu,.exam,.json,.txt"
+                className="sr-only"
+                onChange={(e) => {
+                  applyIncomingFiles(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+
+            {(primaryFile || secondaryFile) && (
+              <div className="space-y-1.5 rounded-xl border border-hairline bg-canvas/60 px-3.5 py-2.5 text-xs">
+                <p className="font-medium text-accent-primary">
+                  {format === 'toronto'
+                    ? 'Đã nhận diện: Toronto (.crs + .stu) — sẽ dùng danh sách phòng mặc định bên phải.'
+                    : format === 'itc2007'
+                      ? 'Đã nhận diện: ITC 2007 (.exam) — ưu tiên danh sách [Rooms] gốc trong tệp.'
+                      : format === 'json'
+                        ? 'Đã nhận diện: JSON theo chuẩn ExamSched.'
+                        : 'Đã nhận diện: Bảng tính Excel / CSV.'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {primaryFile && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-canvas px-2.5 py-1 text-ink-primary">
+                      <span className="font-mono">{primaryFile.name}</span>
+                      <span className="text-ink-muted">({Math.max(1, Math.ceil(primaryFile.size / 1024))} KB)</span>
+                      <button
+                        type="button"
+                        aria-label={`Bỏ tệp ${primaryFile.name}`}
+                        onClick={() => setPrimaryFile(null)}
+                        className="text-ink-muted hover:text-accent-focal"
+                      >
+                        <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                  {secondaryFile && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-canvas px-2.5 py-1 text-ink-primary">
+                      <span className="font-mono">{secondaryFile.name}</span>
+                      <span className="text-ink-muted">({Math.max(1, Math.ceil(secondaryFile.size / 1024))} KB)</span>
+                      <button
+                        type="button"
+                        aria-label={`Bỏ tệp ${secondaryFile.name}`}
+                        onClick={() => setSecondaryFile(null)}
+                        className="text-ink-muted hover:text-accent-focal"
+                      >
+                        <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {torontoMissingStu && (
+                  <p className="text-accent-focal">
+                    Cần chọn thêm tệp <strong>.stu</strong> đi kèm để ghép đủ cặp dữ liệu Toronto.
+                  </p>
+                )}
+                {torontoMissingCrs && (
+                  <p className="text-accent-focal">
+                    Cần chọn thêm tệp <strong>.crs</strong> đi kèm để ghép đủ cặp dữ liệu Toronto.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Default Room Config */}
           <div className="flex flex-col justify-between gap-4">
@@ -291,15 +474,28 @@ export function TeacherAllocationStudio({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
-              <input
-                type="checkbox"
-                checked={publishNow}
-                onChange={(e) => setPublishNow(e.target.checked)}
-                className="h-4 w-4 rounded accent-accent-primary"
-              />
-              <span>Công bố ngay lên màn hình tra cứu của Sinh viên sau khi chia xong</span>
-            </label>
+            <div className="space-y-2">
+              {(format === 'itc2007' || format === 'json') && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+                  <input
+                    type="checkbox"
+                    checked={augmentRooms}
+                    onChange={(e) => setAugmentRooms(e.target.checked)}
+                    className="h-4 w-4 rounded accent-accent-primary"
+                  />
+                  <span>Cho phép bổ sung thêm phòng dự phòng từ cấu hình trên khi thiếu ghế</span>
+                </label>
+              )}
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+                <input
+                  type="checkbox"
+                  checked={publishNow}
+                  onChange={(e) => setPublishNow(e.target.checked)}
+                  className="h-4 w-4 rounded accent-accent-primary"
+                />
+                <span>Công bố ngay lên màn hình tra cứu của Sinh viên sau khi chia xong</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -315,7 +511,7 @@ export function TeacherAllocationStudio({
             ) : (
               <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             )}
-            <span>Định dạng học thuật nâng cao (Toronto, ITC2007, ẩn danh MSSV)</span>
+            <span>Tùy chọn nâng cao (ghi đè định dạng, ẩn danh MSSV)</span>
           </button>
 
           {showAdvanced && (
@@ -327,12 +523,15 @@ export function TeacherAllocationStudio({
                 <select
                   id="adv-format"
                   value={format}
-                  onChange={(e) => setFormat(e.target.value as 'simple' | 'toronto' | 'itc2007')}
+                  onChange={(e) =>
+                    handleManualFormatChange(e.target.value as 'simple' | 'toronto' | 'itc2007' | 'json')
+                  }
                   className="h-9 w-full rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink-primary"
                 >
                   <option value="simple">Excel / CSV (mặc định)</option>
                   <option value="toronto">Toronto (.crs + .stu)</option>
                   <option value="itc2007">ITC2007 (.exam)</option>
+                  <option value="json">JSON chuẩn ExamSched</option>
                 </select>
               </div>
               {format === 'toronto' && (
@@ -387,7 +586,7 @@ export function TeacherAllocationStudio({
 
           <button
             type="submit"
-            disabled={isRunning || !primaryFile}
+            disabled={isRunning || !canSubmit}
             className="studio-tile inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent-primary px-6 text-sm font-semibold text-accent-on-primary hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             {busy ? (

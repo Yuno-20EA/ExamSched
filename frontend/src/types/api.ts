@@ -248,6 +248,8 @@ export interface FlowDiagramResponse {
   run_id: string
   slots_per_day: number
   total_capacity?: number
+  student_flows_total?: number
+  student_conflicts_total?: number
   student_flows: Array<{
     source_exam_id: string
     source_code: string
@@ -366,9 +368,13 @@ export interface ProofStatusResponse {
 export interface AutoAllocateResponse {
   run: RunStatusResponse
   flow_diagrams: FlowDiagramResponse
-  parse_mode: 'counts' | 'enrollments' | 'toronto' | 'itc2007'
+  parse_mode: 'counts' | 'enrollments' | 'toronto' | 'itc2007' | 'json'
   published: boolean
   room_count: number
   total_capacity: number
+  used_default_rooms?: boolean
+  augmented_rooms?: boolean
+  detected_format?: 'simple' | 'toronto' | 'itc2007' | 'json'
+  notes?: string[]
 }
 

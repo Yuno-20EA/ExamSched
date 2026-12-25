@@ -185,6 +185,8 @@ export interface FlowDiagramResponse {
   run_id: string
   slots_per_day: number
   total_capacity?: number
+  student_flows_total?: number
+  student_conflicts_total?: number
   student_flows: Array<{
     source_exam_id: string
     source_code: string

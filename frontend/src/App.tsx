@@ -574,7 +574,6 @@ export function App() {
                     type="button"
                     onClick={() => {
                       setTeacherTab(tab.key)
-                      if (tab.key === 'settings') void refreshPendingProofs()
                       window.scrollTo({ top: 0, behavior: 'smooth' })
                     }}
                     className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
@@ -660,7 +659,7 @@ export function App() {
       <main id="workspace" className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 pb-14 pt-5">
         {/* Verified Teacher session strip */}
         {isTeacherWorkspace && teacherSession && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex flex-wrap items-center gap-3 rounded-full border border-accent-primary/40 bg-accent-primary/10 px-4 py-1.5 text-xs text-ink-primary">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-accent-primary" strokeWidth={1.8} aria-hidden="true" />
@@ -725,7 +724,7 @@ export function App() {
           <>
             {studentRoomFocus && !isMock ? (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setStudentRoomFocus(null)}
@@ -845,7 +844,12 @@ export function App() {
                 />
 
                 {!isMock && (
-                  <FlowDiagramBoard runId={run.run_id} slotsPerDay={run.slots_per_day ?? 3} compact />
+                  <FlowDiagramBoard
+                    runId={run.run_id}
+                    slotsPerDay={run.slots_per_day ?? 3}
+                    compact
+                    initialData={flowData}
+                  />
                 )}
 
                 <InvigilatorTable

@@ -92,14 +92,14 @@ export function StudioLightingPanel({
   }, [open])
 
   return (
-    <div ref={containerRef} className="relative z-20 inline-flex flex-col items-end">
-      {/* Compact top-right trigger directly beneath "Hướng dẫn sử dụng" */}
+    <div ref={containerRef} className="relative z-30 inline-flex flex-col items-end">
+      {/* Compact top-right trigger */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Ánh sáng không gian — Mở bảng điều chỉnh ánh sáng"
-        className="studio-tile studio-glass inline-flex items-center gap-2 rounded-full border border-hairline-strong bg-canvas-soft/80 px-3.5 py-1.5 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
+        className="studio-tile studio-glass inline-flex items-center gap-2 rounded-full border border-hairline-strong bg-canvas-soft/90 px-3.5 py-1.5 text-xs font-medium text-ink-primary hover:border-accent-primary whitespace-nowrap"
       >
         <PresetIcon id={preset} active />
         <span>Ánh sáng: {activeMeta.label}</span>
@@ -115,96 +115,85 @@ export function StudioLightingPanel({
         />
       </button>
 
-      {/* Floating Studio Glass Bento Popover */}
+      {/* Solid elevated popover so nothing bleeds through or truncates */}
       {open && (
         <section
           aria-label="Bảng điều chỉnh ánh sáng Studio Glass"
-          className="studio-glass absolute right-0 top-full mt-2 w-[340px] sm:w-[400px] rounded-2xl border border-hairline-strong bg-canvas-soft/95 p-4 space-y-3 shadow-2xl"
+          className="absolute right-0 top-full z-50 mt-2 w-[320px] sm:w-[410px] rounded-2xl border border-hairline-strong bg-canvas-soft p-4 space-y-3.5 shadow-2xl"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-sm font-semibold text-ink-primary">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <h2 className="font-display text-sm font-bold text-ink-primary">
                 Ánh sáng không gian
               </h2>
-              <p className="text-[11px] text-ink-muted">
-                Chọn bầu không khí hoặc kéo độ sáng cửa sổ cho dễ nhìn nhất
+              <p className="text-[11px] leading-snug text-ink-secondary">
+                Chọn tông màu nền và độ sáng dịu mắt khi dùng lâu
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="studio-tile inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/65 px-2.5 py-1 text-xs font-medium text-ink-secondary hover:text-ink-primary whitespace-nowrap"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-hairline-strong bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary hover:text-ink-primary whitespace-nowrap"
             >
               <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-              Đóng
+              <span>Đóng</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-5 gap-2.5">
-            {/* Left 4 columns: 5 Studio Glass bento preset tiles */}
-            <div className="col-span-4 grid grid-cols-4 auto-rows-[64px] gap-2">
-              {STUDIO_PRESETS.map((item) => {
-                const active = preset === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onSelectPreset(item.id, item.defaultBrightness)}
-                    className={`studio-tile relative flex flex-col justify-between overflow-hidden rounded-xl border p-2 text-left ${item.areaClass} ${
-                      active
-                        ? 'border-accent-primary bg-accent-primary/15 text-ink-primary'
-                        : 'border-hairline bg-canvas/55 text-ink-secondary hover:border-hairline-strong hover:text-ink-primary'
-                    }`}
-                  >
-                    <div className="flex w-full items-start justify-between gap-1">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {STUDIO_PRESETS.map((item, idx) => {
+              const active = preset === item.id
+              const spanFull = idx === STUDIO_PRESETS.length - 1
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectPreset(item.id, item.defaultBrightness)}
+                  className={`flex flex-col gap-1 rounded-xl border p-3 text-left transition-colors ${
+                    spanFull ? 'sm:col-span-2' : ''
+                  } ${
+                    active
+                      ? 'border-accent-primary bg-accent-primary/15 text-ink-primary'
+                      : 'border-hairline bg-canvas text-ink-secondary hover:border-hairline-strong hover:text-ink-primary'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-primary">
                       <PresetIcon id={item.id} active={active} />
-                      <span className="font-mono text-[10px] tabular-nums text-ink-muted">
-                        {item.defaultBrightness}%
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-ink-primary">
-                        {item.label}
-                      </div>
-                      {item.id !== 'afternoon' && item.id !== 'night' && (
-                        <div className="truncate text-[10px] text-ink-muted">{item.detail}</div>
-                      )}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                      {item.defaultBrightness}%
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-snug text-ink-secondary">{item.detail}</p>
+                </button>
+              )
+            })}
+          </div>
 
-            {/* Right column: Vertical Studio brightness dimmer */}
-            <div className="col-span-1 relative flex flex-col items-center justify-between overflow-hidden rounded-xl border border-hairline bg-canvas/55 p-2">
-              <span className="relative z-10 font-mono text-[11px] font-semibold tabular-nums text-ink-primary">
+          {/* Clear full-width brightness slider */}
+          <div className="space-y-2 rounded-xl border border-hairline bg-canvas px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink-primary">
+                <Sun className="h-3.5 w-3.5 text-accent-primary" strokeWidth={1.9} aria-hidden="true" />
+                <span>Độ sáng nền</span>
+              </span>
+              <span className="font-mono text-xs font-semibold tabular-nums text-accent-primary">
                 {brightness}%
               </span>
-
-              <div
-                className="pointer-events-none absolute inset-0 origin-bottom bg-accent-primary/20 transition-transform duration-150"
-                style={{ transform: `scaleY(${brightness / 100})` }}
-              />
-
-              <div className="relative z-10 flex flex-col items-center gap-1 text-center">
-                <Sun className="h-4 w-4 text-accent-primary" strokeWidth={1.75} aria-hidden="true" />
-                <span className="text-[10px] font-medium text-ink-secondary leading-tight">
-                  Độ sáng
-                </span>
-              </div>
-
-              <input
-                type="range"
-                min={10}
-                max={100}
-                value={brightness}
-                aria-label="Điều chỉnh độ sáng cửa sổ"
-                onChange={(e) => onChangeBrightness(Number(e.target.value))}
-                className="relative z-10 w-full cursor-pointer accent-accent-primary"
-              />
             </div>
+            <input
+              type="range"
+              min={10}
+              max={100}
+              value={brightness}
+              aria-label="Điều chỉnh độ sáng cửa sổ"
+              onChange={(e) => onChangeBrightness(Number(e.target.value))}
+              className="w-full cursor-pointer accent-accent-primary"
+            />
           </div>
         </section>
       )}

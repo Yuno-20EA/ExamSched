@@ -17,24 +17,33 @@ interface Props {
   runId: string
   slotsPerDay?: number
   compact?: boolean
+  initialData?: FlowDiagramResponse | null
 }
 
 const DEFAULT_VISIBLE_PAIRS = 6
 
-export function FlowDiagramBoard({ runId, compact = false }: Props) {
+export function FlowDiagramBoard({ runId, compact = false, initialData = null }: Props) {
   const [mode, setMode] = useState<DiagramMode>('students')
-  const [data, setData] = useState<FlowDiagramResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [fetchedData, setFetchedData] = useState<FlowDiagramResponse | null>(null)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
 
+  const matchingExternal = initialData && initialData.run_id === runId ? initialData : null
+  const data = reloadTick > 0 ? (fetchedData ?? matchingExternal) : (matchingExternal ?? fetchedData)
+
   useEffect(() => {
+    if (reloadTick === 0 && matchingExternal) {
+      setLoading(false)
+      setError(null)
+      return
+    }
     let active = true
     setLoading(true)
     setError(null)
     void getFlowDiagrams(runId)
       .then((res) => {
-        if (active) setData(res)
+        if (active) setFetchedData(res)
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'Không tải được dữ liệu kiểm tra lịch thi.')
@@ -45,7 +54,7 @@ export function FlowDiagramBoard({ runId, compact = false }: Props) {
     return () => {
       active = false
     }
-  }, [runId, reloadTick])
+  }, [runId, reloadTick, matchingExternal])
 
   const stats = useMemo(() => {
     const studentFlows = data?.student_flows ?? []
@@ -53,8 +62,9 @@ export function FlowDiagramBoard({ runId, compact = false }: Props) {
     const roomBottlenecks = data?.room_bottlenecks ?? []
 
     return {
-      studentTotal: studentFlows.length,
-      studentConflicts: studentFlows.filter((f) => !f.resolved).length,
+      studentTotal: data?.student_flows_total ?? studentFlows.length,
+      studentShown: studentFlows.length,
+      studentConflicts: data?.student_conflicts_total ?? studentFlows.filter((f) => !f.resolved).length,
       invTotal: invFlows.length,
       invConflicts: invFlows.filter((f) => f.has_conflict).length,
       roomDeficits: roomBottlenecks.filter((r) => r.status === 'deficit').length,
@@ -73,7 +83,10 @@ export function FlowDiagramBoard({ runId, compact = false }: Props) {
       key: 'students',
       kicker: 'SINH VIÊN',
       headline: stats.studentConflicts > 0 ? `${stats.studentConflicts} cần xử lý` : 'An toàn',
-      subtext: `${stats.studentTotal} cặp môn chung SV · ${stats.studentConflicts} trùng ca`,
+      subtext:
+        stats.studentTotal > stats.studentShown
+          ? `${stats.studentShown}/${stats.studentTotal} cặp hiển thị · ${stats.studentConflicts} trùng ca`
+          : `${stats.studentTotal} cặp môn chung SV · ${stats.studentConflicts} trùng ca`,
       hasIssue: stats.studentConflicts > 0,
     },
     {
@@ -104,8 +117,8 @@ export function FlowDiagramBoard({ runId, compact = false }: Props) {
     <section className={compact ? 'space-y-5' : 'space-y-6 pt-2'}>
       {/* Left-aligned Header */}
       <div className={compact ? 'space-y-1.5' : 'max-w-2xl space-y-2.5'}>
-        <p className="font-mono text-xs font-semibold tracking-[0.12em] text-accent-primary">
-          KIỂM TRA LỊCH THI
+        <p className="text-xs font-medium text-accent-primary">
+          Kiểm tra lịch thi
         </p>
         {compact ? (
           <h2 className="font-display text-2xl font-bold tracking-tight text-ink-primary">
@@ -269,7 +282,11 @@ export function FlowDiagramBoard({ runId, compact = false }: Props) {
 
       {/* Active View Body */}
       {!loading && !error && data && mode === 'students' && (
-        <StudentsView flows={data.student_flows} slotsPerDay={data.slots_per_day} />
+        <StudentsView
+          flows={data.student_flows}
+          totalPairs={data.student_flows_total ?? data.student_flows.length}
+          slotsPerDay={data.slots_per_day}
+        />
       )}
 
       {!loading && !error && data && mode === 'invigilators' && (
@@ -288,9 +305,11 @@ export function FlowDiagramBoard({ runId, compact = false }: Props) {
 
 function StudentsView({
   flows,
+  totalPairs,
   slotsPerDay,
 }: {
   flows: FlowDiagramResponse['student_flows']
+  totalPairs: number
   slotsPerDay: number
 }) {
   const [onlyConflicts, setOnlyConflicts] = useState(false)
@@ -357,7 +376,9 @@ function StudentsView({
       {/* Caption + Conflict Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-secondary">
-          Sắp xếp theo mức sát nhau: cặp thi gần nhau nhất hiện trước.
+          {totalPairs > flows.length
+            ? `Đang hiển thị ${flows.length} / ${totalPairs} cặp môn chung SV nhiều nhất (cặp thi sát nhau hiện trước).`
+            : 'Sắp xếp theo mức sát nhau: cặp thi gần nhau nhất hiện trước.'}
         </p>
 
         <div

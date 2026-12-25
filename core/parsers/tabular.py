@@ -7,8 +7,6 @@ import hashlib
 import io
 from pathlib import Path
 
-from openpyxl import load_workbook  # type: ignore[import-untyped]
-
 from core.models.domain import Exam, ProblemInstance, Room
 from core.parsers.toronto import ParserError
 
@@ -135,6 +133,12 @@ def parse_excel_workbook(
     """Parse an .xlsx workbook with 'enrollments' and optional 'rooms' sheets."""
     if not path.is_file():
         raise ParserError(f"Missing Excel file: {path}")
+    try:
+        from openpyxl import load_workbook  # type: ignore[import-untyped]
+    except ImportError as exc:
+        raise ParserError(
+            "Missing optional dependency 'openpyxl' required for .xlsx files"
+        ) from exc
     wb = load_workbook(filename=path, read_only=True, data_only=True)
     try:
         sheet_map = {name.lower(): name for name in wb.sheetnames}
