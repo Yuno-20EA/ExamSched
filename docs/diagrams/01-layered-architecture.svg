@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 468" width="920" height="468" role="img" aria-label="ExamSched Layered Architecture">
+  <style>
+    .bg { fill: #f5f5f5; }
+    .board { fill: #ececec; stroke: rgba(45,49,66,0.14); stroke-width: 1; }
+    .box { fill: #f5f5f5; stroke: #2d3142; stroke-width: 1.5; }
+    .box-focal { fill: rgba(191,69,32,0.08); stroke: #bf4520; stroke-width: 2; }
+    .box-side { fill: #f5f5f5; stroke: #4f5d75; stroke-width: 1.4; stroke-dasharray: 5 3; }
+    .eyebrow { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; letter-spacing: 0.14em; fill: #5a6580; }
+    .title { font-family: Georgia, 'Times New Roman', serif; font-size: 24px; fill: #2d3142; }
+    .tag { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; fill: #5a6580; }
+    .tag-focal { fill: #bf4520; }
+    .lbl { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13.5px; font-weight: 700; fill: #2d3142; }
+    .sublbl { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; fill: #4f5d75; }
+    .arrow-lbl { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 10px; font-weight: 600; fill: #2e5aa8; }
+    .rule-lbl { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 10px; font-weight: 600; fill: #bf4520; }
+    .mask { fill: #ececec; }
+  </style>
+  <defs>
+    <marker id="arr-link" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2e5aa8"/>
+    </marker>
+    <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f5d75"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="468" class="bg"/>
+  <text x="24" y="28" class="eyebrow">EXAMSCHED · KIẾN TRÚC 3 TẦNG &amp; RUNTIME TÍCH HỢP</text>
+  <text x="24" y="54" class="title">Layered Architecture &amp; Verification Boundary</text>
+
+  <rect x="20" y="68" width="880" height="380" rx="10" class="board"/>
+
+  <!-- Arrows drawn behind boxes -->
+  <line x1="184" y1="184" x2="184" y2="216" stroke="#2e5aa8" stroke-width="1.75" marker-end="url(#arr-link)"/>
+  <line x1="468" y1="184" x2="468" y2="216" stroke="#2e5aa8" stroke-width="1.75" marker-end="url(#arr-link)"/>
+  <line x1="184" y1="308" x2="184" y2="332" stroke="#2e5aa8" stroke-width="1.75" marker-end="url(#arr-link)"/>
+  <line x1="636" y1="364" x2="668" y2="364" stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+  <path d="M 636 392 L 652 392 L 652 172 L 668 172" fill="none" stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+
+  <!-- Label masks beside arrows -->
+  <rect x="192" y="191" width="108" height="16" rx="2" class="mask"/>
+  <text x="196" y="203" class="arrow-lbl">REST / JSON</text>
+
+  <rect x="476" y="191" width="128" height="16" rx="2" class="mask"/>
+  <text x="480" y="203" class="arrow-lbl">DEV PREVIEW :3000</text>
+
+  <rect x="192" y="311" width="136" height="16" rx="2" class="mask"/>
+  <text x="196" y="323" class="arrow-lbl">PURE PYTHON CALLS</text>
+
+  <!-- Layer 3: Frontend -->
+  <rect x="40" y="92" width="596" height="92" rx="6" class="box"/>
+  <text x="58" y="114" class="tag">LAYER 3 · GIAO DIỆN (frontend/)</text>
+  <text x="58" y="138" class="lbl">React + TypeScript + Tailwind + Three.js (Phòng thi 3D)</text>
+  <text x="58" y="160" class="sublbl">Tra cứu SV/GV · Sơ đồ tránh trùng · Studio Glass 5 ánh sáng · Xuất PDF/XLSX/.ics</text>
+
+  <!-- Layer 2A: FastAPI Backend -->
+  <rect x="40" y="216" width="288" height="92" rx="6" class="box"/>
+  <text x="58" y="238" class="tag">LAYER 2A · API PYTHON (backend/)</text>
+  <text x="58" y="262" class="lbl">FastAPI + Reporting</text>
+  <text x="58" y="284" class="sublbl">routers/ · services/ · ReportLab / OpenPyXL</text>
+
+  <!-- Layer 2B: Express Runtime -->
+  <rect x="348" y="216" width="288" height="92" rx="6" class="box"/>
+  <text x="366" y="238" class="tag">LAYER 2B · RUNTIME TÍCH HỢP (server/)</text>
+  <text x="366" y="262" class="lbl">Express + Vite (:3000)</text>
+  <text x="366" y="284" class="sublbl">teacherAuth.ts · coloring/flow/parsers.ts</text>
+
+  <!-- Layer 1: Core (Focal) -->
+  <rect x="40" y="332" width="596" height="98" rx="6" class="box-focal"/>
+  <text x="58" y="354" class="tag tag-focal">LAYER 1 · LÕI THUẬT TOÁN TỰ CÀI ĐẶT (core/ · R1)</text>
+  <text x="58" y="378" class="lbl">Models · Parsers · Coloring · Metaheuristic · Flow · Matching</text>
+  <text x="58" y="398" class="sublbl">constraints/ (F2/F6/rebalance) · fast_ext/ (CSR Numba) · exact/ (đối chứng)</text>
+  <text x="58" y="416" class="rule-lbl">Cấm import ngược · Cấm NetworkX/OR-Tools/HiGHS trong thuật toán lõi</text>
+
+  <!-- Side: Lean 4 -->
+  <rect x="668" y="92" width="212" height="156" rx="6" class="box-side"/>
+  <text x="686" y="116" class="tag">CHỨNG MINH (lean/)</text>
+  <text x="686" y="140" class="lbl">Lean 4 Formal Proof</text>
+  <text x="686" y="164" class="sublbl">Kempe.lean (M6)</text>
+  <text x="686" y="184" class="sublbl">Bảo toàn tính hợp lệ</text>
+  <text x="686" y="204" class="sublbl">lake build · 0 sorry</text>
+  <text x="686" y="230" class="rule-lbl">ω(G) ≤ χ_f(G) ≤ χ(G)</text>
+
+  <!-- Side: Tests & Oracle -->
+  <rect x="668" y="268" width="212" height="162" rx="6" class="box-side"/>
+  <text x="686" y="292" class="tag">KIỂM THỬ (tests/)</text>
+  <text x="686" y="316" class="lbl">4-Tier Verification</text>
+  <text x="686" y="340" class="sublbl">1. Unit (≥ 85% branch)</text>
+  <text x="686" y="360" class="sublbl">2. Oracle (NX / OR-Tools)</text>
+  <text x="686" y="380" class="sublbl">3. Property (Hypothesis)</text>
+  <text x="686" y="400" class="sublbl">4. Toronto 13/13 · ITC 12/12</text>
+</svg>

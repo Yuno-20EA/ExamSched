@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 260" width="920" height="260" role="img" aria-label="ExamSched CI and Quality Gates">
+  <style>
+    .bg { fill: #f5f5f5; }
+    .board { fill: #ececec; stroke: rgba(45,49,66,0.14); stroke-width: 1; }
+    .box { fill: #f5f5f5; stroke: #2d3142; stroke-width: 1.5; }
+    .box-focal { fill: rgba(191,69,32,0.08); stroke: #bf4520; stroke-width: 2; }
+    .eyebrow { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; letter-spacing: 0.14em; fill: #5a6580; }
+    .title { font-family: Georgia, 'Times New Roman', serif; font-size: 24px; fill: #2d3142; }
+    .tag { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.09em; fill: #5a6580; }
+    .tag-focal { fill: #bf4520; }
+    .lbl { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 12.5px; font-weight: 700; fill: #2d3142; }
+    .sublbl { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 9.8px; fill: #4f5d75; }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d3142"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="260" class="bg"/>
+  <text x="24" y="28" class="eyebrow">EXAMSCHED · KIỂM ĐỊNH CHẤT LƯỢNG &amp; BẢO MẬT (R3 · R5 · R9)</text>
+  <text x="24" y="54" class="title">Quality Gates, Formal Proof &amp; CI Pipeline</text>
+
+  <rect x="20" y="68" width="880" height="172" rx="10" class="board"/>
+
+  <line x1="212" y1="154" x2="244" y2="154" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="436" y1="154" x2="468" y2="154" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="660" y1="154" x2="692" y2="154" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <rect x="40" y="106" width="172" height="96" rx="6" class="box"/>
+  <text x="54" y="128" class="tag">GATE 1 · CODE</text>
+  <text x="54" y="150" class="lbl">Static Analysis</text>
+  <text x="54" y="170" class="sublbl">ruff · mypy --strict</text>
+  <text x="54" y="188" class="sublbl">tsc --noEmit · vite</text>
+
+  <rect x="244" y="106" width="192" height="96" rx="6" class="box-focal"/>
+  <text x="258" y="128" class="tag tag-focal">GATE 2 · TESTS (R3)</text>
+  <text x="258" y="150" class="lbl">4-Tier Testing</text>
+  <text x="258" y="170" class="sublbl">pytest (≥ 85% branch)</text>
+  <text x="258" y="188" class="sublbl">Oracle · Hypothesis</text>
+
+  <rect x="468" y="106" width="192" height="96" rx="6" class="box"/>
+  <text x="482" y="128" class="tag">GATE 3 · PROOF &amp; SEC</text>
+  <text x="482" y="150" class="lbl">Lean 4 + Security</text>
+  <text x="482" y="170" class="sublbl">lake build (0 sorry)</text>
+  <text x="482" y="188" class="sublbl">bandit · SHA-256 PII</text>
+
+  <rect x="692" y="106" width="188" height="96" rx="6" class="box"/>
+  <text x="706" y="128" class="tag">GATE 4 · SHIP</text>
+  <text x="706" y="150" class="lbl">Benchmarks &amp; Docker</text>
+  <text x="706" y="170" class="sublbl">N1–N4 reproducible</text>
+  <text x="706" y="188" class="sublbl">docker compose up</text>
+</svg>

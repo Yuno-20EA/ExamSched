@@ -2,7 +2,7 @@
 name: ExamSched-Academic-Minimal
 version: 1.0.0
 reference: awesome-design-md/vercel (refined for Academic & Combinatorial Optimization Dashboard)
-description: High-contrast, minimal academic data dashboard design system for ExamSched (Đề tài 20 – VJU-VNU), emphasizing crisp tabular numbers, conflict-graph clarity, and zero visual clutter.
+description: High-contrast, minimal academic data dashboard design system for ExamSched, emphasizing crisp tabular numbers, conflict-graph clarity, and zero visual clutter.
 ---
 
 # ExamSched Design System (`DESIGN.md`)

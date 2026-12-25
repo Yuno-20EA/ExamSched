@@ -6,6 +6,7 @@
   <p>
     <a href="#-examsched-làm-được-gì">Tính năng</a> ·
     <a href="#-hình-ảnh-giao-diện">Hình ảnh</a> ·
+    <a href="#-sơ-đồ-kiến-trúc">Kiến trúc</a> ·
     <a href="#-chạy-thử-nhanh">Chạy thử</a> ·
     <a href="#-cách-dùng-theo-vai-trò">Cách dùng</a> ·
     <a href="#-cấu-trúc-thư-mục-theo-tính-năng">Cấu trúc thư mục</a> ·
@@ -59,6 +60,27 @@ Xếp lịch thi bằng tay rất dễ gặp lỗi: sinh viên bị **trùng gi�
     </td>
   </tr>
 </table>
+
+---
+
+## 🏗️ Sơ đồ kiến trúc
+
+### 1. Kiến trúc 3 tầng &amp; ranh giới kiểm chứng
+<p align="center">
+  <img src="docs/diagrams/01-layered-architecture.svg" alt="Kiến trúc 3 tầng ExamSched" width="100%" />
+</p>
+
+### 2. Quy trình xử lý thuật toán (Raw Data → Parser → Model → Algorithm)
+<p align="center">
+  <img src="docs/diagrams/02-algorithm-pipeline.svg" alt="Pipeline thuật toán ExamSched" width="100%" />
+</p>
+
+### 3. Quy trình kiểm định chất lượng &amp; CI
+<p align="center">
+  <img src="docs/diagrams/03-github-ci-security-flow.svg" alt="Cổng kiểm định chất lượng ExamSched" width="100%" />
+</p>
+
+*(Bản HTML tương tác xem tại `docs/diagrams/01-layered-architecture.html`, `02-algorithm-pipeline.html`, `03-github-ci-security-flow.html`.)*
 
 ---
 
