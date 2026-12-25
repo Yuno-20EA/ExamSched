@@ -9,6 +9,7 @@
   html[data-theme='night'] {
     --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     --font-display: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    --font-math: 'STIX Two Text', 'Cambria Math', 'DejaVu Serif', Georgia, serif;
     --glass-specular: 255 255 255;
     --glass-drop: 0 0 0;
     --canvas: 19 24 24;
@@ -181,6 +182,14 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  .math-expr {
+    font-family: var(--font-math);
+    font-size: 1.06em;
+    line-height: 1.35;
+    font-variant-numeric: lining-nums;
+    letter-spacing: 0.01em;
   }
 
   *:focus-visible {
