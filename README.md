@@ -120,7 +120,7 @@ Dự án đã được dọn gọn: bỏ file chết (`server/adminAuth.ts`, `bu
 |---|---|
 | **`core/`** | **Lõi thuật toán tự cài đặt (Python)** — không dùng thư viện giải sẵn (trừ `core/exact/` để đối chứng): |
 | ├─ `core/models/` | Kiểu dữ liệu chung: môn thi, phòng thi, sinh viên, đồ thị trùng lịch, kết quả đầu ra. |
-| ├─ `core/parsers/` | Đọc file CSV, Excel (`.xlsx`), bộ chuẩn **Toronto** (`.crs`/`.stu`) và **ITC 2007** (`.exam`), có ẩn danh mã SV/GV. |
+| ├─ `core/parsers/` | Đọc file CSV, Excel (`.xlsx`, tùy chọn `openpyxl`), bộ chuẩn **Toronto** (`.crs`/`.stu`) và **ITC 2007** (`.exam`), có ẩn danh mã SV/GV. |
 | ├─ `core/coloring/` | Thuật toán xếp ca không trùng giờ: `Welsh–Powell`, `DSATUR` (hỗ trợ `AFTER`/`COINCIDENCE`), `Bron–Kerbosch`, `Branch & Bound`. |
 | ├─ `core/metaheuristic/` | Tinh chỉnh giảm thi dồn dập (chuỗi Kempe + Simulated Annealing) và xếp lại lịch khi có sự cố đột xuất. |
 | ├─ `core/constraints/` | Khóa cứng ca thi, nhu cầu đặc biệt SV, và cân bằng lại tải phòng thi (`rebalance_slots_for_rooms`). |
@@ -130,7 +130,7 @@ Dự án đã được dọn gọn: bỏ file chết (`server/adminAuth.ts`, `bu
 | └─ `core/exact/` | Bộ giải đối chứng (ILP/CP-SAT, Column Generation, Lovász Theta) để kiểm định chất lượng lời giải. |
 | **`backend/`** | **API Python FastAPI** kết nối lõi `core/` với các chức năng upload, xếp lịch, phân phòng, coi thi, tra cứu và xuất Excel/PDF (`backend/reporting/`). |
 | **`server.ts` &amp; `server/`** | **Máy chủ Node/Express tích hợp** chạy cùng giao diện React trên cổng `3000`: xác thực giáo viên, lưu phiên chạy, và bản TS của các thuật toán lõi. |
-| **`frontend/`** | **Giao diện React + TypeScript + Tailwind + Three.js**: bảng lịch thi, phòng thi 3D, sơ đồ luồng tránh trùng, tra cứu cá nhân và xuất `.ics`. |
+| **`frontend/`** | **Giao diện React + TypeScript + Tailwind + Three.js**: bảng lịch thi (chỉ số toán học tiếng Việt), phòng thi 3D, sơ đồ luồng tránh trùng, tra cứu cá nhân và xuất `.ics`. |
 | **`tests/`** | **Bộ kiểm thử 4 tầng**: unit test, oracle đối chứng với `NetworkX`/`OR-Tools`, property-based (`Hypothesis`) và test hồi quy trên dữ liệu thật Toronto &amp; ITC 2007. |
 | **`benchmarks/`** | Tải dữ liệu chuẩn, chạy toàn bộ pipeline `Raw → Parser → Model → Algorithm`, đo tốc độ và tạo file mẫu nhỏ cho ứng dụng. |
 | **`data/app_samples/`** | **2 bộ dữ liệu nhỏ đã xử lý sẵn** (`toronto_hec92` và `itc2007_set9`) để upload kiểm định trực tiếp trên app. |

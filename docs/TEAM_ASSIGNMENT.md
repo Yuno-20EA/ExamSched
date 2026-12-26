@@ -26,4 +26,4 @@
 | 1 | *(Điền tên)* | *(MSSV)* | TV1 / A | |
 | 2 | *(Điền tên)* | *(MSSV)* | TV2 / B | |
 | 3 | *(Điền tên)* | *(MSSV)* | TV3 / C | |
-| 4 | *(Điền tên)* | *(MSSV)* | TV4 (nếu có) | |
+| 4 | *(Điền tên)* | *(MSSV)* | TV4 / D | |
