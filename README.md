@@ -10,7 +10,8 @@
     <a href="#-chạy-thử-nhanh">Chạy thử</a> ·
     <a href="#-cách-dùng-theo-vai-trò">Cách dùng</a> ·
     <a href="#-cấu-trúc-thư-mục-theo-tính-năng">Cấu trúc thư mục</a> ·
-    <a href="#-dữ-liệu-kiểm-thử-sẵn">Dữ liệu mẫu</a>
+    <a href="#-dữ-liệu-kiểm-thử-sẵn">Dữ liệu mẫu</a> ·
+    <a href="#-thành-viên-nhóm">Thành viên</a>
   </p>
 
   <img src="frontend/public/og-preview.jpg" alt="ExamSched Preview Banner" width="100%" />
@@ -37,26 +38,26 @@ Xếp lịch thi bằng tay rất dễ gặp lỗi: sinh viên bị **trùng gi�
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="public/assets/aistudio/screenshot_1_a65c16bf.png" alt="Giao diện chính ExamSched" />
-      <br /><sub><b>Trang chủ &amp; không gian làm việc</b></sub>
+      <img src="public/assets/readme/01-student-lookup.png" alt="Cổng tra cứu lịch thi cá nhân cho sinh viên" />
+      <br /><sub><b>Cổng tra cứu lịch thi cá nhân (Sinh viên)</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="public/assets/aistudio/screenshot_1_70a88a82.png" alt="Phòng thi 3D và điều phối" />
-      <br /><sub><b>Phòng thi 3D &amp; bảng điều phối</b></sub>
+      <img src="public/assets/readme/02-teacher-allocate.png" alt="Không gian Giáo viên tải file Excel, CSV, Toronto, ITC 2007 và tự chia phòng" />
+      <br /><sub><b>Tự phân phòng một bước (Excel, CSV, Toronto, ITC 2007, JSON)</b></sub>
     </td>
   </tr>
   <tr>
     <td width="33%" align="center">
-      <img src="public/assets/aistudio/preview-flow-sv_40c45610.png" alt="Luồng tránh trùng sinh viên" />
-      <br /><sub><b>Kiểm tra môn trùng lịch (SV)</b></sub>
+      <img src="public/assets/readme/03-schedule-math.png" alt="Bảng kiểm chứng chất lượng lịch thi và công thức toán học" />
+      <br /><sub><b>Kiểm chứng chất lượng &amp; chi tiết toán học</b></sub>
     </td>
     <td width="33%" align="center">
-      <img src="public/assets/aistudio/preview-flow-gv_a2664e2c.png" alt="Luồng gác thi giảng viên" />
-      <br /><sub><b>Chuỗi ca gác thi (GV)</b></sub>
+      <img src="public/assets/readme/04-conflict-check.png" alt="Kiểm tra tự động trùng ca sinh viên, giám thị và sức chứa phòng thi" />
+      <br /><sub><b>Kiểm tra tự động trùng lịch (SV / GV / Phòng)</b></sub>
     </td>
     <td width="33%" align="center">
-      <img src="public/assets/aistudio/preview-flow-room_ed8b3ba3.png" alt="Luồng chia phòng" />
-      <br /><sub><b>Sức chứa từng phòng thi</b></sub>
+      <img src="public/assets/readme/05-classroom-3d.png" alt="Sơ đồ chỗ ngồi lớp học 3D tương tác xoay 360 độ" />
+      <br /><sub><b>Sơ đồ chỗ ngồi lớp học 3D (Three.js)</b></sub>
     </td>
   </tr>
 </table>
@@ -136,7 +137,7 @@ Dự án đã được dọn gọn: bỏ file chết (`server/adminAuth.ts`, `bu
 | **`data/app_samples/`** | **2 bộ dữ liệu nhỏ đã xử lý sẵn** (`toronto_hec92` và `itc2007_set9`) để upload kiểm định trực tiếp trên app. |
 | **`lean/`** | Chứng minh toán học tự động bằng **Lean 4** cho định lý bảo toàn tính hợp lệ của chuỗi Kempe (`0 sorry`). |
 | **`reports/` &amp; `docs/`** | Báo cáo thực nghiệm Toronto/ITC 2007, mô tả nguồn dữ liệu, trích đoạn code lõi, phân công nhóm và nhật ký sử dụng AI. |
-| **`public/assets/`** | 5 ảnh chụp giao diện minh họa dùng trong `README.md`. |
+| **`public/assets/`** | 5 ảnh chụp giao diện thực tế (`public/assets/readme/`) dùng minh họa trong `README.md`. |
 
 ---
 
@@ -176,6 +177,17 @@ npm run build
 | [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | Báo cáo tổng kết dự án &amp; tự đánh giá UI/UX |
 | [docs/TEAM_ASSIGNMENT.md](docs/TEAM_ASSIGNMENT.md) | Bảng phân công nhiệm vụ thành viên |
 | [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) | Nhật ký minh bạch các phiên có AI hỗ trợ |
+
+---
+
+## 👥 Thành viên nhóm
+
+| Thành viên | Vai trò | Nhiệm vụ &amp; đóng góp chính |
+|---|---|---|
+| **Hoàng Hải** | Nhóm trưởng | Lập kế hoạch ban đầu, phân công công việc và kiểm soát luồng GitHub; cùng xử lý và hoàn thiện phần thuật toán, định hướng chứng minh **Lean 4**; thiết lập quy tắc và điều phối AI; duyệt ý tưởng thiết kế giao diện, báo cáo, slide và bản báo cáo cuối; trực tiếp kiểm thử bộ dữ liệu mẫu. |
+| **Hà Nguyên** | Thuật toán, API &amp; Duyệt phụ | Cùng Hoàng Hải xử lý, cài đặt phần thuật toán và chứng minh toán học; xây dựng API kết nối giữa `frontend/` và lõi `core/`; thu thập và xử lý dữ liệu ban đầu; giữ quyền duyệt thứ 2 đối với luồng làm việc của nhóm và AI. |
+| **Triều Nguyên** | Thiết kế, Nội dung &amp; Kiểm thử luồng | Viết khung báo cáo ban đầu, lên ý tưởng slide và kịch bản (script) video báo cáo; đóng góp thiết kế giao diện frontend và thiết kế logo `ExamSched`; chạy kiểm thử luồng hoạt động của nhóm. |
+| **Minh** | Báo cáo, Slide, Frontend &amp; Lean 4 | Hoàn thiện khung báo cáo, slide trình bày và kịch bản (script) video hoàn chỉnh; cùng Triều Nguyên thiết kế frontend và đóng góp ý tưởng thiết kế; tham gia chứng minh **Lean 4**. |
 
 ---
 
