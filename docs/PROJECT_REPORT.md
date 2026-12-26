@@ -1,116 +1,124 @@
-# Báo cáo Tổng kết Dự án & Đánh giá UI/UX — ExamSched
+# Báo cáo Tổng kết Dự án theo Từng Ngày — ExamSched (Đề tài 20)
 
-- **Ngày cập nhật**: 19/12/2026
-- **Phạm vi báo cáo**: Tổng hợp toàn bộ chức năng đã hoàn thành trên **ExamSched**, kiểm chứng kiến trúc & bảo mật, tự đánh giá thực tế giao diện/trải nghiệm người dùng (UI/UX), và các đầu việc còn lại cần chạy cục bộ.
-- **Lưu ý phạm vi kiểm tra**: Đợt đánh giá này dựa trên kiểm tra trực tiếp mã nguồn, cấu trúc luồng thao tác thực tế, kết quả kiểm tra kiểu/biên dịch và kiểm thử HTTP trực tiếp vào các endpoint API trên máy chủ phát triển. Chưa thực hiện phiên kiểm thử tự động bằng trình duyệt ẩn (headless Playwright) hay đo FPS GPU thực tế trên nhiều thiết bị vật lý.
+- **Ngày cập nhật:** `25/12/2026`
+- **Phạm vi tài liệu:** Tổng hợp tiến độ phát triển **ExamSched** theo từng ngày từ `16/12/2026` đến `25/12/2026`, kết quả thực nghiệm đã xác minh, trạng thái kiến trúc/bảo mật hiện tại và danh sách việc còn chờ hoàn tất trên máy cục bộ trước khi xuất báo cáo học phần.
+- **Lưu ý nguồn lịch sử (minh bạch):** Môi trường hiện tại **không chứa thư mục `.git` và chưa gắn URL/token GitHub**, do đó chưa đọc được trực tiếp `git log` (mã SHA, tên tác giả từng commit). Toàn bộ mốc ngày bên dưới được đối chiếu trung thực từ `docs/AI_USAGE_LOG.md`, `reports/toronto_itc2007_report.md`, `benchmarks/results/profiling_report.json`, `benchmarks/results/experiments_summary.json`, `README.md` và mã nguồn đang có trên đĩa. Mã commit duy nhất xuất hiện trong nhật ký dự án là `83ae4df` (ngày `24/12/2026`). Nếu bạn gửi thêm kết quả `git log --date=short --stat` hoặc link repo công khai, có thể chèn chính xác mã SHA/tác giả vào từng dòng.
 
 ---
 
 ## 1. Tổng quan dự án
 
-**ExamSched** là hệ thống lập lịch thi, phân phòng thi, phân công giám thị và tra cứu cá nhân nhằm giải quyết bài toán cốt lõi trong kỳ thi:
+**ExamSched** là hệ thống lập lịch thi, phân phòng thi, phân công giám thị và tra cứu lịch cá nhân cho học phần Toán rời rạc (VJU–VNU), giải quyết 4 mục tiêu cốt lõi:
 
-- Không để sinh viên bị **trùng giờ thi** giữa hai môn có chung thí sinh.
-- Giảm thiểu việc sinh viên phải thi **nhiều môn liên tiếp** sát giờ.
-- Chia **phòng thi đủ sức chứa**, ưu tiên phòng thuận tiện cho thí sinh có nhu cầu hỗ trợ đặc biệt.
-- Phân công **giảng viên coi thi công bằng**, tránh gác trùng ca hoặc rơi vào lịch bận.
-- Giúp **học sinh/sinh viên và giảng viên** tra cứu lịch rõ ràng, đồng thời tách biệt hoàn toàn quyền điều hành của **Quản trị viên**.
-
----
-
-## 2. Những hạng mục đã hoàn thành
-
-### 2.1. Lõi thuật toán, kiểm thử & công cụ học thuật (Python `core/` + `lean/` + `backend/`)
-
-Theo nhật ký dự án (`docs/AI_USAGE_LOG.md`), các nền tảng cốt lõi đã hoàn tất qua Sprint 1–5:
-
-- **Xếp lịch & tô màu đồ thị xung đột**: Welsh-Powell, DSATUR, Branch-and-Bound chính xác, tìm clique lớn nhất (Bron-Kerbosch), Simulated Annealing kết hợp Kempe-chain, ILP & Column Generation, cộng thêm phần tăng tốc Numba + CSR (**22,78×** nhanh hơn Python thuần trên bộ kiểm tra ứng suất 2.419 môn / 30.032 sinh viên trong `profiling_report.json`: giảm từ `12.261 ms` xuống `538 ms` median).
-- **Chia phòng & giám thị**: Luồng cực đại / lát cắt cực tiểu Edmonds-Karp (chẩn đoán thiếu ghế Min-Cut), ghép cặp Hopcroft-Karp & Circulation, tiền xử lý ràng buộc F2/F6/ITC và tái xếp lịch khẩn cấp khi gián đoạn (MPP).
-- **Chứng minh hình thức & kiểm thử 4 tầng**: Bộ khung Lean 4 chứng minh tính bảo toàn của phép hoán đổi Kempe (`0 sorry`), kiểm thử Unit/Oracle/Hypothesis/Mutation trên lõi thuật toán.
-
-### 2.2. Giao diện Studio Glass 5 chế độ ánh sáng
-
-- Thiết kế kính mờ đồng nhất với **5 bầu không khí ánh sáng**: *Ban mai*, *Cơn mưa*, *Buổi trưa*, *Hoàng hôn*, *Đêm khuya*.
-- Bảng điều khiển **Ánh sáng không gian** gọn ở góc trên bên phải (nằm ngay dưới nút *Hướng dẫn sử dụng*), cho phép chọn chủ đề và kéo độ sáng cửa sổ từ `10%` đến `100%`.
-- Hệ thống biến màu thích ứng sáng/tối (`--slot-0` đến `--slot-7` và biến ngữ nghĩa nền/chữ/cảnh báo) giúp bảng biểu, nút lọc và đồ thị giữ tương phản dễ đọc trên cả nền sáng lẫn nền tối.
-
-### 2.3. Tách vai trò công khai & Chế độ Quản trị ẩn xác thực OTP Gmail/SMTP
-
-- **Màn hình công khai** chỉ hiển thị **1 thanh chọn vai trò** (*Học sinh / Sinh viên*, *Giáo viên coi thi*, *Mở sơ đồ lớp 3D*) và 3 tab gọn: *Tra cứu lịch*, *Phòng thi 3D*, *Luồng trùng lịch*.
-- **Khóa Quản trị ẩn**: Không lộ nút hay thẻ Quản trị trên giao diện chung; chỉ mở hộp xác thực khi gõ đúng chuỗi bí mật `examadmin` (bên ngoài ô nhập liệu) hoặc bấm **5 lần** vào logo `ExamSched` trong 2,5 giây.
-- **Xác thực OTP thật (`server/adminAuth.ts`)**: Mã OTP 6 số sinh bằng `crypto.randomInt`, băm SHA-256 trước khi lưu, hạn 5 phút, tối đa 5 lần thử, thời gian chờ gửi lại 60 giây; gửi qua Gmail OAuth (`gmail.send`) hoặc cấu hình SMTP máy chủ tùy chọn. Phiên Quản trị giữ hoàn toàn trong bộ nhớ (Bearer token), không ghi vào `localStorage`/`sessionStorage`.
-- **Phân quyền ở tầng máy chủ**: Khóa toàn bộ API ghi dữ liệu (`demo`, `upload`, `schedule`, `reschedule-mpp`, `rooms`, `invigilators`, `PUT rooms-layout`), xuất file tổng `XLSX/PDF` và dữ liệu đồ thị tròn chi tiết (`GET /api/v1/runs/:runId/graph`). Giữ công khai chỉ đọc cho `active-run`, `lookup`, `rooms-layout`, `flow-diagrams` và phiếu dự thi cá nhân PDF.
-
-### 2.4. Sơ đồ phòng thi 3D tương tác (Three.js)
-
-- Dựng lớp học 3D trực quan xoay 360° với bàn ghế, bục giảng, bảng phấn, cửa sổ mờ và ánh sáng đồng bộ theo 5 chế độ Studio Glass.
-- Hỗ trợ 4 góc nhìn nhanh (*Toàn cảnh*, *Từ bục giảng*, *Nhìn từ trên*, *Về ghế chọn*), bảng điều khiển đáy thu gọn được (không đặt hiệu ứng mờ kính chồng lên WebGL để tối ưu hiệu năng), cơ chế render theo yêu cầu và dự phòng hiển thị 2D khi thiết bị không hỗ trợ WebGL.
-- Tích hợp liên kết trực tiếp từ kết quả tra cứu cá nhân (`Xem 3D →`) nhảy đúng phòng và làm nổi bật vị trí sinh viên.
-- Quản trị viên được phép chỉnh số hàng/cột bàn ghế, đánh dấu ghế ưu tiên/khóa ghế và lưu bố cục.
-
-### 2.5. Tinh gọn sơ đồ trùng lịch (Cập nhật mới nhất)
-
-- **Ẩn bản đồ tròn khỏi chế độ công khai**: Loại bỏ `ConflictGraphView` khỏi màn hình công khai và bảo vệ API `/graph` bằng `requireAdminAuth`. Khi người dùng công khai mở mục *Luồng trùng lịch*, ứng dụng cũng không gửi request thừa lên `/graph`.
-- **Chuyển sơ đồ sinh viên trùng ca sang dạng hộp tối giản**: Thay biểu đồ SVG nối dây cuộn ngang (`min-w-[620px]`) bằng lưới hộp responsive 2 cột trên màn hình rộng (1 cột trên màn hình hẹp), kèm bộ lọc nhanh **Tất cả** / **Chỉ hiện cặp bị trùng (N)**.
-- **Trạng thái rỗng rõ ràng**: Khi bật lọc *Chỉ hiện cặp bị trùng* mà không còn xung đột, hiển thị thông báo xác nhận toàn bộ cặp môn chung sinh viên đã được tách khác ca.
-- Giữ 2 tab đơn giản còn lại (*Trùng lịch coi thi* theo chuỗi thời gian và *Luồng chia phòng* với thanh tiến độ chỗ ngồi).
-
-### 2.6. Các lỗi P1/P2 đã khắc phục trước đó
-
-- Bổ sung cảnh báo rõ ràng (`exceeded_max_slots`, `warning_message`) khi thuật toán phải dùng nhiều ca hơn giới hạn `max_slots` người dùng đặt.
-- Sửa nhãn ngày lọc ca coi thi của giảng viên từ `(Hôm nay)` sang `(Ngày đầu)`.
-- Bỏ giá trị giả `SBD-001` khi API thiếu số báo danh, thay bằng `—`.
-- Chuyển nút tải file tổng Excel/PDF trong `LookupPortal` sang luồng tải có đính kèm token Quản trị.
-- Khắc phục tràn chữ trong ô chọn `<select>` và ô số `<input type="number">` (`h-10 leading-normal`).
-- Hợp nhất thanh chọn vai trò bị lặp từ 2 thanh thành 1 thanh duy nhất gọn gàng hơn trên laptop 1366×768.
+- **Không trùng ca thi (ràng buộc cứng):** hai môn có chung sinh viên phải xếp ở hai ca khác nhau; hỗ trợ khóa ca cố định (`F2`), nhu cầu đặc biệt (`F6`) và `AFTER` / `COINCIDENCE` / `EXCLUSION` của chuẩn ITC 2007.
+- **Giảm thi dồn dập (hàm mục tiêu mềm Toronto):** tối thiểu hóa hàm phạt lân cận $\Pi(c)$ bằng **Chuỗi Kempe + Simulated Annealing**.
+- **Phân phòng đủ chỗ & chẩn đoán nghẽn:** dùng **Edmonds–Karp Max-Flow** và trích xuất **Lát cắt cực tiểu (Min-Cut)** khi thiếu ghế.
+- **Phân công giám thị công bằng & tra cứu dễ dùng:** ghép cặp **Hopcroft–Karp / Circulation**, xem phòng thi **3D** (Three.js), sơ đồ luồng tránh trùng, xuất **Excel/PDF/.ics**.
 
 ---
 
-## 3. Tự đánh giá thực tế UI/UX & Tính năng
+## 2. Nhật ký tiến độ theo từng ngày (`16/12` → `25/12/2026`)
 
-### 3.1. Những điểm làm tốt
+> Bảng tóm tắt mốc chính; chi tiết từng ngày nằm ở các tiểu mục `2.1`–`2.5`.
 
-- **Phân tầng thông tin dễ hiểu**: Người dùng phổ thông (học sinh/giáo viên) không còn bị choáng ngợp bởi thuật ngữ tối ưu hóa hay đồ thị tròn dày chữ khi vừa vào trang.
-- **Nhất quán thẩm mỹ & độ dễ đọc**: Hệ màu Studio Glass ấm/lạnh rõ rệt, dùng font chữ phân cấp mạch lạc và `tabular-nums` giúp so sánh ca thi, số sinh viên trùng và số ghế nhanh bằng mắt.
-- **Sơ đồ hộp mới thân thiện màn hình nhỏ**: Việc thay SVG kéo ngang bằng lưới hộp kèm nút lọc cặp trùng giúp kiểm tra xung đột nhanh hơn hẳn và loại bỏ thanh cuộn ngang khó chịu.
-- **An toàn quyền truy cập thực chất**: Bảo vệ đồng bộ ở cả giao diện lẫn API thay vì chỉ ẩn nút bằng CSS.
-- **Luồng tra cứu → 3D liền mạch**: Học sinh tra mã xong bấm 1 lần là thấy ngay phòng thi 3D và vị trí chỗ ngồi tương ứng.
-
-### 3.2. Điểm còn ma sát / cần cải thiện (Quan sát trực tiếp từ mã & luồng dùng)
-
-| Mức độ | Vấn đề quan sát được | Tác động tới người dùng | Hướng cải thiện đề xuất |
-|---|---|---|---|
-| **Cao** | `GuideDrawer.tsx` vẫn hiển thị 4 bước theo góc nhìn Quản trị viên ngay cả khi người mở là Học sinh/Giáo viên công khai. | Người dùng phổ thông bấm *Hướng dẫn sử dụng* sẽ thấy hướng dẫn tải file Excel, xếp lịch, chia phòng — dễ gây hiểu nhầm rằng mình bị thiếu nút thao tác. | Tách nội dung hướng dẫn theo trạng thái đăng nhập (Công khai: Tra cứu, 3D, Luồng đơn giản; Quản trị: 4 bước điều hành). |
-| **Trung bình** | `runStore`, bố cục phòng 3D (`roomLayoutOverrides`) và phiên OTP đang lưu trong bộ nhớ máy chủ Node (`server.ts`). | Khi server khởi động lại hoặc triển khai nhiều instance, dữ liệu vừa tải/xếp và cấu hình ghế 3D sẽ quay về bộ mẫu mặc định. | Gắn lưu trữ bền vững (cơ sở dữ liệu hoặc tệp snapshot có kiểm soát) cho bản triển khai thật. |
-| **Trung bình** | Một vài kích thước cố định trên màn hình hẹp: ô nhập mã trong `RolePortal.tsx` dùng `w-72`, popover `StudioLightingPanel.tsx` dùng `w-[340px] sm:w-[400px]`. | Trên điện thoại màn hình rất hẹp (`360px`), popover ánh sáng có thể sát mép và ô nhập có thể không cân xứng với nút bấm. | Đổi sang `w-full sm:w-72` cho ô nhập và `w-[calc(100vw-2rem)] sm:w-[400px]` cho popover. |
-| **Trung bình** | Tồn tại song song 2 backend (`server.ts` Node/TS cho bản xem trước và `backend/` Python FastAPI cho chuẩn nộp học phần). | Dễ lệch schema hoặc logic cảnh báo (`max_slots`, `graph` auth, `flow-diagrams`) khi sửa ở một phía mà quên phía còn lại. | Chốt 1 hợp đồng API duy nhất (OpenAPI/JSON Schema) và ưu tiên đồng bộ FastAPI khi nộp học phần. |
-| **Thấp** | Dữ liệu kiểm tra hiện tại trên máy chủ công khai dùng mã mẫu ẩn danh (`S000000`, `LEC_00`) và nút nhảy phòng 3D phụ thuộc `WebGL`. | Người dùng không có WebGL mượt vẫn xem được bản 2D nhưng mất hiệu ứng xoay; sinh viên mới vào cần nhìn thấy gợi ý mã mẫu rõ hơn. | Hiển thị nút bấm điền nhanh mã mẫu ở chế độ demo để người trải nghiệm kiểm thử 1 chạm. |
-| **Thấp** | Mở khóa Quản trị ẩn (`examadmin` / bấm logo 5 lần) rất an toàn trước truy cập tò mò nhưng không có gợi ý trên UI. | Nếu bàn giao cho cán bộ mới không đọc tài liệu nội bộ, họ có thể không biết cách mở trang đăng nhập Quản trị. | Ghi rõ quy trình mở khóa và cấu hình SMTP/Gmail trong tài liệu bàn giao vận hành. |
+| Ngày | Trọng tâm chính | Kết quả kiểm chứng ghi nhận |
+|---|---|---|
+| **16/12/2026** | Dựng nền 3 lớp, toàn bộ lõi thuật toán, Lean 4, kiểm thử 4 tầng, FastAPI, React UI & chuyển sang Express/Vite + Studio Glass | `pytest` 36/36 pass (`>= 93%`–`94.4%` branch cov), `mypy --strict`, `ruff`, `bandit` 0 lỗi, `lake build` 0 `sorry`, `mutmut` trên `greedy.py` (90/101) |
+| **19/12/2026** | Tách vai trò công khai/giáo viên, phòng thi 3D (Three.js), sơ đồ luồng tránh trùng, OTP Admin bản đầu & sửa lỗi P1/P2 | `compile_applet`, `lint_applet`, kiểm tra HTTP API trực tiếp; xuất bản `docs/PROJECT_REPORT.md` v1 |
+| **23/12/2026** | Cài bộ công cụ tối ưu/UI (`shrink-anything`, `hallmark`, `taste-skill`, `impeccable`), cắt bundle JS & dọn quy tắc Floor | JS khởi tạo giảm `997.73 kB` → `241.61 kB` (**-75,8%**); `pytest` 36/36 (`94.29%` branch cov), `lake build` 0 `sorry`, `sloplint.mjs` 0 FAIL |
+| **24/12/2026** | Đồng bộ profiling 30 lượt, `mutmut` trên `edmonds_karp.py`, tài liệu `README`/core/phân công, pipeline tải dữ liệu thật Toronto & ITC 2007 | VJU 12k/450: **`35.878 ms`** median (`all_feasible: true`), Numba CSR nhanh hơn **`20.96×`**; `mutmut` `edmonds_karp.py` 281+8/344 (`84.0%`); chạy 25/25 bộ thật |
+| **25/12/2026** | Ép cứng `AFTER`/`COINCIDENCE` + rebalance phòng (`N2` **12/12**), scaled-cooling SA (`N1` **13/13**), dọn file cũ, nâng cấp upload Toronto/ITC/CSV lớn & làm mượt ký hiệu toán `STIX Two Text` | `N1`: **13/13** (`<= 15%` $\Pi_{\text{best}}$); `N2`: **12/12** (`0` vi phạm cứng, đủ phòng); `pytest` **39/39** (`91.27%` branch cov); build & lint `0` lỗi; kiểm thử trực quan Playwright `1440×900` & `390×844` |
 
 ---
 
-## 4. Trạng thái bảo mật & phụ thuộc
+### 2.1. Ngày `16/12/2026` — Khởi tạo toàn bộ nền tảng lõi, Lean 4, Backend/Frontend & Studio Glass
 
-- **Bảo vệ phân quyền**: Toàn bộ API thay đổi lịch thi, chỉnh bố cục 3D, xuất báo cáo tổng và truy xuất đồ thị xung đột chi tiết đều yêu cầu Bearer token từ phiên OTP hợp lệ.
-- **Lưu trữ thông tin nhạy cảm**: Không nhúng mật khẩu hay khóa bí mật trong mã nguồn frontend; token Gmail OAuth và phiên Admin chỉ giữ trong RAM của trình duyệt. Khóa SMTP (nếu dùng) đọc từ biến môi trường máy chủ (`.env.example`).
-- **Phụ thuộc bên thứ ba**:
-  - Các thư viện mới bổ sung (`three`, `firebase`, `nodemailer`) không ghi nhận lỗ hổng trong lượt kiểm tra `bun audit` trước đó.
-  - Thư viện kế thừa từ template gốc cần lưu ý nâng cấp ở đợt bảo trì riêng: `vite@5.4.11` (có cảnh báo bảo mật dev server trên dòng `5.4.x`) và `xlsx@0.18.5` (2 cảnh báo mức cao khi xử lý tệp bảng tính không đáng tin cậy — cần cân nhắc thay bằng thư viện Excel mới hơn hoặc kiểm tra chặt đầu vào khi dùng thật).
-
----
-
-## 5. Hạng mục thực nghiệm & đóng gói còn chờ chạy cục bộ
-
-Các đầu việc dưới đây phụ thuộc mạng ngoài, Python/Docker cục bộ nên **chưa thể hoàn tất trong môi trường preview web**:
-
-1. **Chạy thực nghiệm thật N1 (Toronto, 13 bộ) & N2 (ITC 2007, 12 bộ)**: Tệp `benchmarks/results/experiments_summary.json` hiện còn ghi `missing_files` cho toàn bộ 13 bộ Toronto và 12 bộ ITC 2007. Cần chạy `EXAMSCHED_DOWNLOAD=1 bash benchmarks/run_all_experiments.sh` trên máy có kết nối Internet để xuất số liệu chính thức.
-2. **Đồng bộ lại `profiling_report.json`**: Tệp hiện tại vẫn lưu `all_feasible: false` (`50.497 ms` median) của cấu hình cũ trước khi cân chỉnh số phòng VJU. Cần chạy lại `python -m benchmarks.profile_and_compare`.
-3. **Kiểm chứng Docker Compose & nâng cấp Mutation Testing**: Xác minh `docker compose up --build` trên máy cục bộ và mở rộng kiểm thử `mutmut` sang `core/network_flow/edmonds_karp.py`.
+1. **Thiết lập hạ tầng & quy tắc học thuật (Phase 1–5):** Khởi tạo monorepo 3 lớp (`core/` ← `backend/` ← `frontend/`), `.antigravity/rules.md`, `AGENTS.md`, cấu hình CI/pre-commit (`ruff`, `mypy`, `pytest`, `bandit`, `gitleaks`), khung `lean/` và `docker-compose.yml`.
+2. **Sprint 1 — Mô hình dữ liệu, parser & UI mẫu:** Hoàn thiện `core/models/` (`domain.py`, `graph.py`, `solution.py`), `core/parsers/` (`toronto.py`, `itc2007.py`, `tabular.py`), `benchmarks/generator.py`, `docs/DATASETS.md`, `backend/app/schemas.py` và bộ unit test đầu tiên (`11` test pass, `94.47%` branch coverage).
+3. **Sprint 2 — Tô màu, Chuỗi Kempe + SA, ILP, Column Generation & Lean 4:** Cài đặt `Welsh–Powell`, `DSATUR`, `Bron–Kerbosch`, `Branch & Bound`, `Kempe + SA`, `ILP` và `Column Generation`; hoàn thiện chứng minh `kempe_swap_preserves_proper` tại `lean/ExamSched/Kempe.lean` (`0 sorry`); kiểm chứng oracle trên 50 đồ thị (`19` test pass, `93.22%` branch coverage).
+4. **Sprint 3 — Luồng cực đại, ghép cặp, tiền xử lý ràng buộc & kiểm thử 4 tầng:** Cài đặt `core/network_flow/edmonds_karp.py` (kèm trích xuất Min-Cut), `core/matching/` (`hopcroft_karp.py`, `circulation.py`), `core/constraints/preprocessor.py` (F2/F6/ITC), `core/metaheuristic/mpp.py`; oracle 100 đồ thị, kiểm thử thuộc tính `Hypothesis`, và `mutmut` trên `core/coloring/greedy.py` (90/101 killed+timeout).
+5. **Sprint 4 — Tăng tốc Numba CSR, Lovász Theta & FastAPI:** Cài đặt `core/fast_ext/csr_sa.py`, `core/exact/lovasz_theta.py`, `backend/app/services/run_store.py`, các router FastAPI (`upload`, `schedule`, `rooms`, `invigilators`, `lookup`), xuất Excel/PDF (`backend/reporting/`) và script `benchmarks/profile_and_compare.py` (`35` test pass, `94.41%` branch coverage).
+6. **Sprint 5 — React UI, bộ script N1–N4 & Docker/CI:** Kết nối frontend với API, thêm `benchmarks/download_datasets.py`, `benchmarks/run_n1_n4.py`, `benchmarks/run_all_experiments.sh`, `nginx.conf`, Dockerfile và xóa toàn bộ cảnh báo `bandit` (`36` test pass).
+7. **Chuyển đổi runtime tích hợp & thiết kế giao diện:** Di trú sang runtime thống nhất Node.js/Express + Vite (`server.ts`, `server/*.ts`) trên cổng `3000`, trải qua các bước tinh chỉnh giao diện (*Warm Academic* → *Obsidian-Emerald* → **Studio Glass** 5 chế độ ánh sáng + thanh trượt độ sáng `10%–100%` + tra cứu theo vai trò).
 
 ---
 
-## 6. Lộ trình ưu tiên tiếp theo
+### 2.2. Ngày `19/12/2026` — Phân quyền, Phòng thi 3D (Three.js), Sơ đồ luồng & Sửa lỗi P1/P2
 
-- **P0**: Chạy bộ thực nghiệm N1–N2 thật và cập nhật `profiling_report.json` để hoàn thiện hồ sơ học phần.
-- **P1**: Tách nội dung `GuideDrawer.tsx` theo vai trò (Công khai vs Quản trị); thêm lưu trữ bền vững cho `runStore` & cấu hình bố cục 3D; chốt hợp đồng API đồng nhất giữa Python FastAPI và Node server.
-- **P2**: Tinh chỉnh responsive trên điện thoại `360px` (`RolePortal`, `StudioLightingPanel`), nâng cấp hoặc thay thế `xlsx@0.18.5` / `vite@5.4.x`, bổ sung kiểm thử trình duyệt tự động (Playwright) qua cả 5 chế độ ánh sáng.
+- **Xác thực & phân quyền máy chủ (bản đầu):** Triển khai OTP băm SHA-256 (hạn 5 phút, tối đa 5 lần thử, chờ gửi lại 60 giây), Bearer token lưu trong bộ nhớ và bảo vệ các API thay đổi dữ liệu / xuất file tổng / đồ thị tròn `/graph`. *(Lưu ý: đến `25/12/2026`, module đã chuyển sang `server/teacherAuth.ts` + `TeacherAuthModal.tsx`, và các file cũ `server/adminAuth.ts`, `AdminOtpModal.tsx` đã được gỡ bỏ.)*
+- **Sơ đồ phòng thi 3D (`Classroom3DView.tsx`):** Dựng lớp học 3D tương tác xoay 360° bằng Three.js đồng bộ theo 5 chế độ ánh sáng Studio Glass, 4 góc nhìn nhanh, render theo yêu cầu và dự phòng 2D khi thiết bị thiếu WebGL.
+- **Tinh gọn sơ đồ trùng lịch (`FlowDiagramBoard.tsx`):** Ẩn đồ thị tròn khỏi chế độ công khai, chuyển sang lưới hộp responsive 2 cột kèm bộ lọc *Tất cả* / *Chỉ hiện cặp bị trùng* và các thanh tiến độ sức chứa phòng.
+- **Sửa lỗi P1/P2:** Thêm cảnh báo `exceeded_max_slots` / `warning_message`, đổi nhãn ngày `(Hôm nay)` → `(Ngày đầu)`, bỏ mã giả `SBD-001` khi thiếu dữ liệu, sửa tràn chữ ô chọn/ô số và gộp thanh chọn vai trò.
+- **Tài liệu:** Viết bản đầu tiên của `docs/PROJECT_REPORT.md`.
+
+---
+
+### 2.3. Ngày `23/12/2026` — Cắt giảm bundle & Rà soát thiết kế (`shrink-anything` + UI Trio)
+
+- Cài đặt bộ quy chuẩn nội bộ `shrink-anything`, `hallmark`, `taste-skill`, `impeccable` và cập nhật `AGENTS.md`, `.antigravity/rules.md`, `setting_env/DESIGN.md`.
+- **Tối ưu bundle frontend:** Lazy-load `Classroom3DView` và hộp thoại xác thực cùng cấu hình Rollup `manualChunks`, giảm kích thước JS tải ban đầu từ **`997.73 kB`** xuống **`241.61 kB`** (**-75,8%**).
+- **Dọn mã & tuân thủ UI Floor:** Sửa null narrowing, loại bỏ export thừa (`UserRoleMode`), bỏ `transition-all` / animation `width`/`height` / dấu giữa dòng thừa / CSS literal ngoài biến gốc và bật `overflow-x: clip`.
+- **Kiểm tra ghi nhận:** `pytest` (`36` pass, `94.29%` branch coverage), `mypy --strict`, `ruff`, `bandit` (`0` lỗi), `lake build` (`0 sorry`), `sloplint.mjs` (`0 FAIL` trên `index.css`).
+
+---
+
+### 2.4. Ngày `24/12/2026` — Profiling chuẩn R8, Mutation Testing & Pipeline Dữ liệu thật (25 bộ)
+
+- **Đồng bộ `benchmarks/results/profiling_report.json` (30 lượt chạy):**
+  - Phần cứng ghi nhận: `Windows 11`, `Intel64 Family 6 Model 183 Stepping 1` (`24` luồng CPU), `Python 3.12.16`.
+  - Bộ kiểm tra ứng suất `rand_2419e_30032s_seed42` (`2.419` môn, `30.032` SV, `174.904` cạnh): Python thuần **`6.972,095 ms`** median (IQR `3.933,797 ms`) → Numba CSR **`332,581 ms`** median (IQR `155,609 ms`), tăng tốc **`20,96×`**.
+  - Phân phòng quy mô lớn VJU (`12.000` SV / `450` môn): **`35,878 ms`** median (IQR `5,329 ms`), `all_feasible: true` (dưới ngưỡng `5s` của `N4`).
+- **Mutation Testing:** Chạy `mutmut` trên `core/network_flow/edmonds_karp.py` và củng cố `tests/unit/test_flow_matching.py` (`267+7` → **`281+8`** killed+timeout / `344`, **`84,0%`**). *(Ghi nhận `sloplint.mjs` bị thiếu sau commit `83ae4df` xóa 5 thư mục `.agent/skills/*`.)*
+- **Cập nhật tài liệu & chạy local:** Viết lại `README.md`, thêm `docs/CORE_ALGORITHMS.md`, `docs/TEAM_ASSIGNMENT.md`, chỉnh hướng dẫn chạy cục bộ Windows (`npm run dev` tại cổng `3000`).
+- **Pipeline tải & kiểm thử 25 bộ chuẩn quốc tế:**
+  - Tải chính thức **Toronto vI/vII/vIIc** (University of Nottingham, đối chiếu CRC-32 khi giải nén PKZIP method 6) và **ITC 2007 Track 1** (`set1..12.exam` từ `davidvanbulck/ITC-2007-CETT`).
+  - Bắt & sửa 2 đặc thù dữ liệu thật trong `core/parsers/itc2007.py` và `server/parsers.ts`: chuẩn hóa `EXAM_COINCIDENCE` → `COINCIDENCE` và hỗ trợ `allow_zero_duration=True` (`set6.exam` dòng 95).
+  - Thêm `benchmarks/run_pipeline.py`, `benchmarks/build_app_samples.py`, `tests/unit/test_real_benchmarks.py`, `reports/toronto_itc2007_report.md` và 2 bộ mẫu kiểm định trực tiếp trên app (`data/app_samples/toronto_hec92/`, `data/app_samples/itc2007_set9/`).
+  - Lượt chạy nhanh ban đầu (`15k` vòng SA) đạt `0` vi phạm cứng trên 13/13 bộ Toronto (`3/13` bộ `<= 15%`) và phát hiện thiếu bước ép `AFTER`/`COINCIDENCE` trong lúc tô màu ITC 2007.
+
+---
+
+### 2.5. Ngày `25/12/2026` — Đạt N1 (13/13), N2 (12/12), Tải file Toronto/ITC trên App & Chuẩn hóa Hiển thị Toán
+
+1. **Ràng buộc cứng ITC 2007 & Cân bằng tải phòng (`N2` — 12/12 ĐẠT):**
+   - Bổ sung rút gọn siêu đỉnh `_contract_coincidence` (Union-Find) và thứ tự tô-pô DAG `AFTER` trong `core/coloring/greedy.py::dsatur` và kernel Numba `core/fast_ext/csr_sa.py`.
+   - Nâng cấp `rebalance_slots_for_rooms()` trong `core/constraints/preprocessor.py` (moves + pairwise swaps + Kempe-chain có `COINCIDENCE` + multi-start theo seed).
+   - Kết quả trong `reports/toronto_itc2007_report.md` & `benchmarks/results/experiments_summary.json`: **12/12** bộ ITC 2007 đạt `0` vi phạm cứng và `RoomsFeasible: true` (vượt mục tiêu `>= 8/12`). `pytest` đạt **39/39 pass** (`91.27%` branch coverage).
+2. **Scaled-cooling SA+Kempe (`N1` — 13/13 ĐẠT):**
+   - Áp dụng lịch làm nguội tỷ lệ `cr = (tmin/t0)^(1/iters)` (`t0=1.5`, `tmin=1e-4`), đạt **13/13** bộ Toronto Version I có `SA Best Π <= 15%` so với $\Pi_{\text{best}}$ tham chiếu và `0` vi phạm cứng (`pur-s-93`: `5.04`, `car-s-91`: `5.10`, `car-f-92`: `4.20`, `tre-s-92`: `8.25`, `uta-s-92`: `3.58`, `ear-f-83`: `33.57`, ...).
+   - Đồng bộ toàn bộ 13 dòng nâng cao vào `benchmarks/results/experiments_summary.json`, đồng thời vẫn bảo toàn baseline nhanh 15k ở khóa `n1_toronto_fast_baseline`.
+3. **Dọn mã thừa & bảo trì kiến trúc:**
+   - Gỡ bỏ `frontend/src/components/AdminOtpModal.tsx` (không còn nơi gọi sau khi chuyển sang `TeacherAuthModal.tsx` + `server/teacherAuth.ts`).
+   - Tách **lazy import** `openpyxl` bên trong `parse_excel_workbook()` tại `core/parsers/tabular.py` để các bộ parse thuần Python (`toronto.py`, `itc2007.py`) chạy độc lập 100% không cần thư viện ngoài.
+   - Bổ sung `student_flows_total` / `student_conflicts_total` (`14/273 cặp hiển thị · 0 trùng ca`), bỏ gọi lặp API khi chuyển tab (`flow-diagrams`, `teacher/proofs`) và sửa lỗi lệch số lượng nghẽn phòng Min-Cut (bỏ cắt `.slice(0, 10)`).
+4. **Hỗ trợ nhập trực tiếp Toronto / ITC 2007 / JSON / CSV lớn trên App:**
+   - Nâng cấp `server/parsers.ts`, `server.ts` và `TeacherAllocationStudio.tsx`: kéo-thả nhiều tệp (`.xlsx,.xls,.csv,.crs,.stu,.exam,.json,.txt`), tự động nhận diện định dạng, tự ghép/đảo ngược cặp `.stu` + `.crs` theo nội dung, tự sinh phòng mặc định nếu tệp Toronto không có danh sách phòng, tùy chọn thêm phòng dự phòng cho ITC 2007/JSON và nâng giới hạn dòng CSV từ `5.001` → `50.001`.
+   - Kiểm chứng thực tế trên app: cặp đảo `hec-s-92.stu` + `.crs` (81 môn, 5 phòng mặc định, 4.119 lượt xếp) và `set9.exam` + phòng dự phòng (169 môn, 8 phòng, 2.532 lượt xếp, đủ `100%`).
+5. **Đơn giản hóa bảng Kiểm chứng chất lượng lịch thi & Ký hiệu toán (`ScheduleMatrix.tsx`):**
+   - Nạp phông toán chuyên dụng **`STIX Two Text`** trong `frontend/index.html` & biến `--font-math` / `.math-expr` trong `frontend/src/index.css` để không còn vỡ nét các ký hiệu `ω`, `χ`, `Π`, `δ`, `∑`, `≤`, `−`, `×`.
+   - Thay chuỗi thô `chi_f`/`w_uv`/`N_S`/`2^` bằng phân số `1 / Nₛ` và chỉ số trên/dưới chuẩn; thêm giải nghĩa tiếng Việt đi trước, bảng quy đổi điểm phạt Toronto 6 mức (`1 ca: 16đ → 6+ ca: 0đ`), gắn số thực tế ngay dưới `ω(G)` và `UB`.
+   - Đồng bộ công thức hiển thị chênh lệch về **`(UB − LB) ÷ UB`** cho khớp với backend (`server/metaheuristic.ts` và `core/metaheuristic/simulated_annealing.py`).
+   - Đã biên dịch (`compile_applet`), kiểm tra kiểu (`lint_applet`, `0` lỗi) và kiểm tra trực quan trong Chromium (`playwright-cli`) trên cả mẫu 24 môn (`UB = LB = 21`, `0.0%`), mẫu 450 môn (`UB = 30`, `LB = 25`, `16.7%`, giảm phạt `34.7%`) và màn hình di động `390×844` (`0` lỗi/cảnh báo console, không tràn ngang).
+
+---
+
+## 3. Tổng hợp kết quả nghiệm thu hiện tại (`M1`–`M7`, `N1`–`N4`)
+
+| Tiêu chí | Trạng thái | Căn cứ xác minh thực tế |
+|---|---|---|
+| **R1** (Lõi tự cài đặt 100%) | Đạt | `core/` thuần Python (lazy-import `openpyxl` ở tầng parse Excel); thư viện ngoài chỉ ở `core/exact/` & `tests/oracle/` |
+| **M6** (Lean 4 Kempe-chain) | Đạt | `lean/ExamSched/Kempe.lean` hiện diện; nhật ký ghi nhận `lake build` đạt `0 sorry` |
+| **N1** (13 bộ Toronto `<= 15%`) | **13/13 Đạt** | `reports/toronto_itc2007_report.md` (*Bổ sung 2*) & `benchmarks/results/experiments_summary.json` |
+| **N2** (12 bộ ITC 2007 Track 1) | **12/12 Đạt** | `0` vi phạm cứng và đủ phòng trên cả 12 bộ (mục tiêu `>= 8/12`) |
+| **N3** (Đối chứng Solver `600s`) | **Thiếu file trong container** | `docs/AI_USAGE_LOG.md` (25/12) và `README.md` có ghi nhận `gap = 0.0`, nhưng **`data/results/comparison/n3_solver_comparison.json` không có trong môi trường này** — cần bổ sung file từ máy cục bộ trước khi trích bảng chi tiết vào báo cáo cuối |
+| **N4** (Quy mô trường `12k/450`, `<5s`) | Đạt (dữ liệu tổng hợp) | `benchmarks/results/profiling_report.json`: **`35,878 ms`** median (`all_feasible: true`). Chưa kèm dữ liệu thực tế ẩn danh của trường trong container |
+
+---
+
+## 4. Điểm còn thiếu / cần xử lý trước khi viết báo cáo học phần chính thức
+
+1. **Đồng bộ lịch sử GitHub thật (nếu cần trích dẫn commit/PR):** Container hiện không có `.git`; cần xuất `git log --all --date=short --stat` từ máy cục bộ hoặc repo GitHub nếu báo cáo cần bảng commit/PR từng thành viên (`R9`).
+2. **Đính kèm tệp đối chứng `n3_solver_comparison.json`:** Cần lấy lại từ máy đã chạy OR-Tools/HiGHS `600s` (hoặc chạy lại cục bộ) để đảm bảo số liệu bảng `N3` trong báo cáo học phần hoàn toàn truy vết được (`R4`).
+3. **Thống nhất công thức `gap` (`M4`):** Trong mã nguồn `core/metaheuristic/simulated_annealing.py`, `core/exact/ilp_coloring.py` và `server/metaheuristic.ts` đang dùng mẫu số `UB` (`(UB - LB) / UB`), khác với quy ước ghi trong đề bài (`(UB - LB) / |LB|`). Giao diện đã hiển thị đúng công thức thực tế `(UB − LB) ÷ UB`; cần thống nhất một quy ước duy nhất khi viết báo cáo toán học (nếu đổi sang `|LB|` cần sửa kèm test).
+4. **Thông tin hành chính & minh họa:** Cần tên + MSSV nhóm (3–4 thành viên), tên giảng viên hướng dẫn, và ảnh chụp màn hình mới nhất (nếu đưa thêm giao diện bảng toán `STIX Two Text` và luồng tải Toronto/ITC vào báo cáo).
+5. **Điểm nhỏ UI/UX còn tồn đọng:** Trên màn hình điện thoại rất hẹp (`390px`), nút điều hướng trên header có hiện tượng cắt chữ nhẹ (`Tự p`); `GuideDrawer.tsx` vẫn nên tách nội dung theo vai trò người xem; lưu trữ `runStore` trên Node runtime hiện nằm trong RAM (khởi động lại sẽ về dữ liệu mẫu).
