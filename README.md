@@ -115,7 +115,7 @@ Mở trình duyệt tại **`http://localhost:5173`**.
 
 ## 📁 Cấu trúc thư mục theo tính năng
 
-Dự án đã được dọn gọn: bỏ file chết (`server/adminAuth.ts`, `bun.lock`), bỏ ảnh thừa không dùng trong `README`, và không đẩy 178 file cache sinh tự động (`data/intermediate/`, `data/processed/`, `data/results/`) lên GitHub.
+Dự án đã được dọn gọn: gỡ file cũ không dùng (`server/adminAuth.ts`, `AdminOtpModal.tsx`, ảnh cũ trong `public/assets/aistudio/`), và không đẩy file cache sinh tự động (`data/intermediate/`, `data/processed/`, `data/results/`, `.playwright-cli/`) lên GitHub.
 
 | Thư mục / File | Chứa gì &amp; để làm gì? |
 |---|---|
@@ -182,12 +182,12 @@ npm run build
 
 ## 👥 Thành viên nhóm
 
-| Thành viên | Vai trò | Nhiệm vụ &amp; đóng góp chính |
-|---|---|---|
-| **Hoàng Hải** | Nhóm trưởng | Lập kế hoạch ban đầu, phân công công việc và kiểm soát luồng GitHub; cùng xử lý và hoàn thiện phần thuật toán, định hướng chứng minh **Lean 4**; thiết lập quy tắc và điều phối AI; duyệt ý tưởng thiết kế giao diện, báo cáo, slide và bản báo cáo cuối; trực tiếp kiểm thử bộ dữ liệu mẫu. |
-| **Hà Nguyên** | Thuật toán, API &amp; Duyệt phụ | Cùng Hoàng Hải xử lý, cài đặt phần thuật toán và chứng minh toán học; xây dựng API kết nối giữa `frontend/` và lõi `core/`; thu thập và xử lý dữ liệu ban đầu; giữ quyền duyệt thứ 2 đối với luồng làm việc của nhóm và AI. |
-| **Triều Nguyên** | Thiết kế, Nội dung &amp; Kiểm thử luồng | Viết khung báo cáo ban đầu, lên ý tưởng slide và kịch bản (script) video báo cáo; đóng góp thiết kế giao diện frontend và thiết kế logo `ExamSched`; chạy kiểm thử luồng hoạt động của nhóm. |
-| **Minh** | Báo cáo, Slide, Frontend &amp; Lean 4 | Hoàn thiện khung báo cáo, slide trình bày và kịch bản (script) video hoàn chỉnh; cùng Triều Nguyên thiết kế frontend và đóng góp ý tưởng thiết kế; tham gia chứng minh **Lean 4**. |
+| Thành viên | Mã sinh viên | Vai trò | Nhiệm vụ &amp; đóng góp chính | Chữ ký số |
+|---|---|---|---|---|
+| **Hoàng Hải** | 25112038 | Nhóm trưởng | Lập kế hoạch ban đầu, phân công công việc và kiểm soát luồng GitHub; cùng xử lý và hoàn thiện phần thuật toán, định hướng chứng minh **Lean 4**; thiết lập quy tắc và điều phối AI; duyệt ý tưởng thiết kế giao diện, báo cáo, slide và bản báo cáo cuối; trực tiếp kiểm thử bộ dữ liệu mẫu. | |
+| **Hà Nguyên** | 25112091 |Thuật toán, API &amp; Duyệt phụ | Cùng Hoàng Hải xử lý, cài đặt phần thuật toán và chứng minh toán học; xây dựng API kết nối giữa `frontend/` và lõi `core/`; thu thập và xử lý dữ liệu ban đầu; giữ quyền duyệt thứ 2 đối với luồng làm việc của nhóm và AI. | |
+| **Triều Nguyên** | 25112092 |Thiết kế, Nội dung &amp; Kiểm thử luồng | Viết khung báo cáo ban đầu, lên ý tưởng slide và kịch bản (script) video báo cáo; đóng góp thiết kế giao diện frontend và thiết kế logo `ExamSched`; chạy kiểm thử luồng hoạt động của nhóm. | |
+| **Minh** | 25112085 | Báo cáo, Slide, Frontend &amp; Lean 4 | Hoàn thiện khung báo cáo, slide trình bày và kịch bản (script) video hoàn chỉnh; cùng Triều Nguyên thiết kế frontend và đóng góp ý tưởng thiết kế; tham gia chứng minh **Lean 4**. | |
 
 ---
 

@@ -17,6 +17,7 @@ mutants/
 node_modules/
 frontend/dist/
 frontend/.vite/
+.playwright-cli/
 
 # Lean 4
 lean/.lake/
