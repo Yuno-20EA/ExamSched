@@ -1,196 +1,163 @@
 <div align="center">
-  <img src="frontend/public/favicon.svg" alt="ExamSched Logo" width="84" height="84" />
+  <img src="frontend/public/favicon.svg" alt="ExamSched Logo" width="76" height="76" />
   <h1>ExamSched</h1>
-  <p><strong>Ứng dụng tự động xếp lịch thi, chia phòng 3D &amp; phân công giám thị</strong></p>
-
+  <p>Ứng dụng tự động xếp lịch thi, chia phòng 3D và phân công giám thị</p>
   <p>
-    <a href="#-examsched-làm-được-gì">Tính năng</a> ·
-    <a href="#-hình-ảnh-giao-diện">Hình ảnh</a> ·
-    <a href="#-sơ-đồ-kiến-trúc">Kiến trúc</a> ·
-    <a href="#-chạy-thử-nhanh">Chạy thử</a> ·
-    <a href="#-cách-dùng-theo-vai-trò">Cách dùng</a> ·
-    <a href="#-cấu-trúc-thư-mục-theo-tính-năng">Cấu trúc thư mục</a> ·
-    <a href="#-dữ-liệu-kiểm-thử-sẵn">Dữ liệu mẫu</a> ·
-    <a href="#-thành-viên-nhóm">Thành viên</a>
+    <a href="#giao-dien">Giao diện</a> ·
+    <a href="#so-do">Sơ đồ</a> ·
+    <a href="#chay-thu">Chạy thử</a> ·
+    <a href="#cau-truc-ma-nguon">Cấu trúc</a> ·
+    <a href="#tai-lieu">Tài liệu</a> ·
+    <a href="#thanh-vien">Thành viên</a>
   </p>
-
-  <img src="frontend/public/og-preview.jpg" alt="ExamSched Preview Banner" width="100%" />
+  <img src="frontend/public/og-preview.jpg" alt="ExamSched Banner" width="100%" />
 </div>
 
 ---
 
-## 📖 ExamSched làm được gì?
+## Dự án này làm gì?
 
-Xếp lịch thi bằng tay rất dễ gặp lỗi: sinh viên bị **trùng giờ hai môn**, phòng thi **thiếu ghế**, giảng viên bị **gác trùng lịch bận** hoặc gác đúng môn mình dạy.
+Thay vì xếp lịch thi bằng tay rất dễ trùng giờ hoặc thiếu ghế, **ExamSched** tự làm hết trong vài giây:
 
-**ExamSched** giúp bạn làm toàn bộ việc đó tự động chỉ trong vài giây:
-- **Xếp ca thi không trùng giờ:** tách các môn có chung sinh viên sang khác ca, đồng thời giãn đều để không phải thi dồn dập.
-- **Tôn trọng yêu cầu đặc biệt:** hỗ trợ khóa cứng ca thi cố định, phòng riêng/thêm giờ cho thí sinh có nhu cầu đặc biệt, và các ràng buộc `AFTER` / `COINCIDENCE` / `EXCLUSION` của chuẩn quốc tế.
-- **Chia phòng &amp; báo thiếu ghế rõ ràng:** nếu ca thi nào thiếu chỗ, hệ thống chỉ rõ **thiếu bao nhiêu ghế** và **nhóm môn nào cần dời**.
-- **Phân công giám thị công bằng:** chia đều số ca gác, tránh lịch bận và tránh xếp giảng viên gác môn chính mình dạy.
-- **Xem phòng thi 3D &amp; sơ đồ tránh trùng lịch:** xoay 360° xem từng bàn ghế, định vị số báo danh (SBD), có chế độ 2D dự phòng cho máy yếu.
-- **Tra cứu &amp; xuất file tiện lợi:** nhập mã SV/GV để xem lịch ngay; tải về **Excel (`.xlsx`)**, **PDF (`.pdf`)** hoặc **lịch điện thoại (`.ics`)**.
+- **Xếp ca thi không trùng:** tách các môn có chung sinh viên và giãn đều để không thi sát nhau.
+- **Chia phòng thi:** tự xếp chỗ đủ sức chứa; nếu thiếu ghế sẽ báo rõ thiếu ở ca nào và cần dời môn nào.
+- **Chia giám thị:** cân bằng số buổi gác, né lịch bận và không xếp giảng viên coi môn mình dạy.
+- **Xem trực quan & xuất file:** xem phòng thi 3D, tra cứu theo mã SV/GV, xuất Excel (`.xlsx`), PDF (`.pdf`) và lịch điện thoại (`.ics`).
 
 ---
 
-## 🖼️ Hình ảnh giao diện
+<a id="giao-dien"></a>
+## Giao diện
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="public/assets/readme/01-student-lookup.png" alt="Cổng tra cứu lịch thi cá nhân cho sinh viên" />
-      <br /><sub><b>Cổng tra cứu lịch thi cá nhân (Sinh viên)</b></sub>
+      <img src="public/assets/readme/01-student-lookup.png" alt="Trang tra cứu cá nhân cho sinh viên" />
+      <br /><sub>Sinh viên nhập mã để xem giờ thi, SBD và phòng thi riêng</sub>
     </td>
     <td width="50%" align="center">
-      <img src="public/assets/readme/02-teacher-allocate.png" alt="Không gian Giáo viên tải file Excel, CSV, Toronto, ITC 2007 và tự chia phòng" />
-      <br /><sub><b>Tự phân phòng một bước (Excel, CSV, Toronto, ITC 2007, JSON)</b></sub>
+      <img src="public/assets/readme/02-teacher-allocate.png" alt="Tải file lịch thi và tự chia phòng" />
+      <br /><sub>Tải Excel / CSV / Toronto / ITC 2007 / JSON để tự xếp và chia phòng</sub>
     </td>
   </tr>
   <tr>
     <td width="33%" align="center">
-      <img src="public/assets/readme/03-schedule-math.png" alt="Bảng kiểm chứng chất lượng lịch thi và công thức toán học" />
-      <br /><sub><b>Kiểm chứng chất lượng &amp; chi tiết toán học</b></sub>
+      <img src="public/assets/readme/03-schedule-math.png" alt="Đánh giá chất lượng lịch và công thức toán" />
+      <br /><sub>Đánh giá lịch đã gọn chưa & biểu đồ giảm điểm phạt</sub>
     </td>
     <td width="33%" align="center">
-      <img src="public/assets/readme/04-conflict-check.png" alt="Kiểm tra tự động trùng ca sinh viên, giám thị và sức chứa phòng thi" />
-      <br /><sub><b>Kiểm tra tự động trùng lịch (SV / GV / Phòng)</b></sub>
+      <img src="public/assets/readme/04-conflict-check.png" alt="Kiểm tra trùng lịch tự động" />
+      <br /><sub>Tự kiểm tra trùng ca cho sinh viên, giám thị và phòng thi</sub>
     </td>
     <td width="33%" align="center">
-      <img src="public/assets/readme/05-classroom-3d.png" alt="Sơ đồ chỗ ngồi lớp học 3D tương tác xoay 360 độ" />
-      <br /><sub><b>Sơ đồ chỗ ngồi lớp học 3D (Three.js)</b></sub>
+      <img src="public/assets/readme/05-classroom-3d.png" alt="Phòng thi 3D" />
+      <br /><sub>Xem sơ đồ chỗ ngồi 3D xoay 360° (có bản 2D cho máy yếu)</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## 🏗️ Sơ đồ kiến trúc
+<a id="so-do"></a>
+## Sơ đồ cách hoạt động
 
-### 1. Kiến trúc 3 tầng &amp; ranh giới kiểm chứng
+Nhóm để phần giải thích kỹ thuật chủ yếu ở 3 sơ đồ dưới đây cho dễ nhìn:
+
+**1. Cách chia các lớp trong dự án**
 <p align="center">
-  <img src="docs/diagrams/01-layered-architecture.svg" alt="Kiến trúc 3 tầng ExamSched" width="100%" />
+  <img src="docs/diagrams/01-layered-architecture.svg" alt="Kiến trúc 3 lớp của ExamSched" width="100%" />
 </p>
 
-### 2. Quy trình xử lý thuật toán (Raw Data → Parser → Model → Algorithm)
+**2. Từ file dữ liệu đầu vào đến kết quả lịch thi**
 <p align="center">
-  <img src="docs/diagrams/02-algorithm-pipeline.svg" alt="Pipeline thuật toán ExamSched" width="100%" />
+  <img src="docs/diagrams/02-algorithm-pipeline.svg" alt="Luồng xử lý dữ liệu và thuật toán" width="100%" />
 </p>
 
-### 3. Quy trình kiểm định chất lượng &amp; CI
+**3. Quy trình kiểm tra tự động trên GitHub**
 <p align="center">
-  <img src="docs/diagrams/03-github-ci-security-flow.svg" alt="Cổng kiểm định chất lượng ExamSched" width="100%" />
+  <img src="docs/diagrams/03-github-ci-security-flow.svg" alt="Quy trình kiểm thử và bảo mật trên GitHub" width="100%" />
 </p>
 
-*(Bản HTML tương tác xem tại `docs/diagrams/01-layered-architecture.html`, `02-algorithm-pipeline.html`, `03-github-ci-security-flow.html`.)*
+*(Nếu muốn xem bản phóng to có thể bấm chọn, mở các file `.html` cùng tên trong `docs/diagrams/`.)*
 
 ---
 
-## 🚀 Chạy thử nhanh
+<a id="chay-thu"></a>
+## Chạy thử nhanh
 
-### Cách 1: Chạy trực tiếp trên máy (khuyên dùng)
-Tại thư mục gốc `ExamSched`:
+**Cách 1 — Chạy trực tiếp (khuyên dùng):**
 ```powershell
 npm install
 npm run dev
 ```
-Mở trình duyệt tại **`http://localhost:3000`**. Ứng dụng tự nạp sẵn dữ liệu mẫu khi khởi động.
+Mở `http://localhost:3000` trên trình duyệt. Có sẵn dữ liệu mẫu để thử ngay.
 
-### Cách 2: Chạy bằng Docker (1 lệnh)
+**Cách 2 — Chạy bằng Docker:**
 ```bash
 docker compose up --build
 ```
-Mở trình duyệt tại **`http://localhost:5173`**.
+Mở `http://localhost:5173`.
 
-*(Lưu ý: `npm run dev` chạy máy chủ tích hợp `server.ts` + giao diện React cùng một cổng `3000`. Thư mục `backend/` là API FastAPI Python độc lập dùng cho kiểm thử lõi & đóng gói học thuật.)*
-
----
-
-## 👥 Cách dùng theo vai trò
-
-1. **Học sinh / Sinh viên:** Vào tab **Tra cứu lịch** → chọn **Học sinh / Sinh viên** → nhập mã (ví dụ `S000000` ở bản thử) → xem ngày giờ, SBD, phòng thi, mở **3D** hoặc tải **PDF / `.ics`**.
-2. **Giáo viên coi thi:** Chọn **Giáo viên coi thi** → nhập mã (ví dụ `LEC_00`) → xem các ca gác, phòng thi và lọc theo từng ngày.
-3. **Phòng Khảo thí / Quản trị:** Đăng nhập cổng giáo viên đã xác thực → **Tải dữ liệu** → **Xếp lịch** → **Chia phòng &amp; phân công giám thị** → **Phát hành &amp; xuất Excel/PDF**.
+*Dùng thử nhanh:*
+- **Sinh viên:** nhập mã `S000000` để xem lịch cá nhân và mở phòng 3D.
+- **Giáo viên:** bấm **Cổng Giáo viên** → chọn mẫu nhỏ/lớn hoặc tải file lên (có sẵn 2 bộ mẫu nhỏ trong `data/app_samples/` là `toronto_hec92` và `itc2007_set9`).
 
 ---
 
-## 📁 Cấu trúc thư mục theo tính năng
+<a id="cau-truc-ma-nguon"></a>
+## Cấu trúc mã nguồn
 
-Dự án đã được dọn gọn: gỡ file cũ không dùng (`server/adminAuth.ts`, `AdminOtpModal.tsx`, ảnh cũ trong `public/assets/aistudio/`), và không đẩy file cache sinh tự động (`data/intermediate/`, `data/processed/`, `data/results/`, `.playwright-cli/`) lên GitHub.
-
-| Thư mục / File | Chứa gì &amp; để làm gì? |
+| Thư mục | Dùng để làm gì |
 |---|---|
-| **`core/`** | **Lõi thuật toán tự cài đặt (Python)** — không dùng thư viện giải sẵn (trừ `core/exact/` để đối chứng): |
-| ├─ `core/models/` | Kiểu dữ liệu chung: môn thi, phòng thi, sinh viên, đồ thị trùng lịch, kết quả đầu ra. |
-| ├─ `core/parsers/` | Đọc file CSV, Excel (`.xlsx`, tùy chọn `openpyxl`), bộ chuẩn **Toronto** (`.crs`/`.stu`) và **ITC 2007** (`.exam`), có ẩn danh mã SV/GV. |
-| ├─ `core/coloring/` | Thuật toán xếp ca không trùng giờ: `Welsh–Powell`, `DSATUR` (hỗ trợ `AFTER`/`COINCIDENCE`), `Bron–Kerbosch`, `Branch & Bound`. |
-| ├─ `core/metaheuristic/` | Tinh chỉnh giảm thi dồn dập (chuỗi Kempe + Simulated Annealing) và xếp lại lịch khi có sự cố đột xuất. |
-| ├─ `core/constraints/` | Khóa cứng ca thi, nhu cầu đặc biệt SV, và cân bằng lại tải phòng thi (`rebalance_slots_for_rooms`). |
-| ├─ `core/network_flow/` | Chia phòng bằng **Edmonds–Karp Max-Flow** &amp; chỉ ra nhóm môn/phòng bị thiếu ghế (**Min-Cut**). |
-| ├─ `core/matching/` | Phân công giám thị cân bằng tải bằng **Hopcroft–Karp** &amp; **Circulation**. |
-| ├─ `core/fast_ext/` | Tăng tốc Simulated Annealing bằng Numba + CSR cho dữ liệu lớn (hàng chục nghìn SV). |
-| └─ `core/exact/` | Bộ giải đối chứng (ILP/CP-SAT, Column Generation, Lovász Theta) để kiểm định chất lượng lời giải. |
-| **`backend/`** | **API Python FastAPI** kết nối lõi `core/` với các chức năng upload, xếp lịch, phân phòng, coi thi, tra cứu và xuất Excel/PDF (`backend/reporting/`). |
-| **`server.ts` &amp; `server/`** | **Máy chủ Node/Express tích hợp** chạy cùng giao diện React trên cổng `3000`: xác thực giáo viên, lưu phiên chạy, và bản TS của các thuật toán lõi. |
-| **`frontend/`** | **Giao diện React + TypeScript + Tailwind + Three.js**: bảng lịch thi (chỉ số toán học tiếng Việt), phòng thi 3D, sơ đồ luồng tránh trùng, tra cứu cá nhân và xuất `.ics`. |
-| **`tests/`** | **Bộ kiểm thử 4 tầng**: unit test, oracle đối chứng với `NetworkX`/`OR-Tools`, property-based (`Hypothesis`) và test hồi quy trên dữ liệu thật Toronto &amp; ITC 2007. |
-| **`benchmarks/`** | Tải dữ liệu chuẩn, chạy toàn bộ pipeline `Raw → Parser → Model → Algorithm`, đo tốc độ và tạo file mẫu nhỏ cho ứng dụng. |
-| **`data/app_samples/`** | **2 bộ dữ liệu nhỏ đã xử lý sẵn** (`toronto_hec92` và `itc2007_set9`) để upload kiểm định trực tiếp trên app. |
-| **`lean/`** | Chứng minh toán học tự động bằng **Lean 4** cho định lý bảo toàn tính hợp lệ của chuỗi Kempe (`0 sorry`). |
-| **`reports/` &amp; `docs/`** | Báo cáo thực nghiệm Toronto/ITC 2007, mô tả nguồn dữ liệu, trích đoạn code lõi, phân công nhóm và nhật ký sử dụng AI. |
-| **`public/assets/`** | 5 ảnh chụp giao diện thực tế (`public/assets/readme/`) dùng minh họa trong `README.md`. |
+| `core/` | Phần thuật toán Python nhóm tự viết: đọc file, xếp ca thi, chia phòng, chia giám thị và xếp lại khi có sự cố |
+| `backend/` | API Python (FastAPI) nối phần thuật toán `core/` với giao diện và xuất Excel/PDF |
+| `server.ts`, `server/` | Máy chủ web (Node/Express) chạy cùng giao diện ở cổng `3000` khi gõ `npm run dev` |
+| `frontend/` | Giao diện web (React + Tailwind + Three.js cho phòng 3D) |
+| `lean/` | File chứng minh bằng Lean 4 cho phép đổi ca chuỗi Kempe (không còn `sorry`) |
+| `tests/` | Bộ kiểm thử tự động cho thuật toán và các bộ dữ liệu thật |
+| `benchmarks/` | Script tải dữ liệu chuẩn và đo tốc độ chạy |
+| `data/app_samples/` | 2 bộ dữ liệu nhỏ có sẵn để upload thử trực tiếp trên app |
+| `reports/`, `docs/` | Báo cáo kết quả, tài liệu giải thích và sơ đồ |
 
----
+**Kết quả chạy thử chính:**
+- **Toronto (13 bộ):** 13/13 bộ không trùng ca, điểm phạt lệch không quá 15% so với mức tham chiếu.
+- **ITC 2007 (12 bộ):** 12/12 bộ không vi phạm ràng buộc cứng và đủ chỗ ngồi.
+- **Quy mô 12.000 SV / 450 môn:** chia phòng mất trung vị **35.88 ms** (dưới ngưỡng 5 giây).
 
-## 🧪 Dữ liệu kiểm thử sẵn
-
-Trong `data/app_samples/` có sẵn 2 bộ file nhỏ để đưa thẳng vào app:
-- **ITC 2007 (`set9` — 169 môn, 624 SV, 25 ca, 3 phòng):** `set9.exam` (`13.7 KB`), `set9_app.json` (`80.5 KB`), `set9_enrollments.csv` + `set9_rooms.csv`.
-- **Toronto (`hec-s-92` — 81 môn, 2.823 SV, kèm 20 phòng &amp; 30 giám thị):** `hec-s-92.crs` + `hec-s-92.stu`, `hec-s-92_app.json` (`232.6 KB`), `hec-s-92_enrollments.csv` + `hec-s-92_rooms.csv`.
-
-Chạy kiểm tra tự động &amp; tái tạo kết quả trên máy local:
+Chạy lại test trên máy local:
 ```powershell
-# Chạy toàn bộ test dữ liệu thật (Toronto 13/13 & ITC 2007 12/12)
 .venv\Scripts\pytest.exe tests/unit/test_parsers.py tests/unit/test_real_benchmarks.py -o addopts= -v
-
-# Chạy lại pipeline benchmark đầy đủ (tạo lại data/processed, intermediate, results)
-.venv\Scripts\python.exe -m benchmarks.run_pipeline
-
-# Build kiểm tra giao diện frontend
 npm run build
 ```
 
-**Kết quả đã kiểm chứng:**
-- **Toronto Version I (`N1`):** **13/13** bộ đạt `≤ 15%` so với nghiệm tham chiếu tốt nhất và `0` vi phạm xung đột cứng.
-- **ITC 2007 Track 1 (`N2`):** **12/12** bộ đạt `0` vi phạm cứng và đủ sức chứa phòng thi (vượt mục tiêu `≥ 8/12`).
-- **Đối chứng Solver (`N3`):** `gap = 0.0` ($\omega = \lceil\chi_f\rceil = LB = \text{ILP}$).
-- **Quy mô trường học 12.000 SV / 450 môn (`N4`):** phân phòng trung vị **`35.88 ms`** (yêu cầu `< 5s`).
-
 ---
 
-## 📚 Tài liệu liên quan
+<a id="tai-lieu"></a>
+## Tài liệu liên quan
 
-| Tài liệu | Nội dung |
+| Tài liệu | Xem gì trong file này |
 |---|---|
-| [reports/toronto_itc2007_report.md](reports/toronto_itc2007_report.md) | Bảng kết quả chi tiết Toronto (13 bộ) &amp; ITC 2007 (12 bộ) |
-| [docs/DATASETS.md](docs/DATASETS.md) | Nguồn gốc chính thức, giấy phép và cách ẩn danh dữ liệu |
-| [docs/CORE_ALGORITHMS.md](docs/CORE_ALGORITHMS.md) | Trích đoạn mã nguồn các thuật toán lõi |
-| [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | Báo cáo tổng kết dự án &amp; tự đánh giá UI/UX |
-| [docs/TEAM_ASSIGNMENT.md](docs/TEAM_ASSIGNMENT.md) | Bảng phân công nhiệm vụ thành viên |
-| [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) | Nhật ký minh bạch các phiên có AI hỗ trợ |
+| [reports/toronto_itc2007_report.md](reports/toronto_itc2007_report.md) | Bảng kết quả chi tiết khi chạy thử 13 bộ Toronto và 12 bộ ITC 2007 |
+| [docs/DATASETS.md](docs/DATASETS.md) | Nguồn tải dữ liệu, giấy phép và cách ẩn danh thông tin sinh viên/giảng viên |
+| [docs/CORE_ALGORITHMS.md](docs/CORE_ALGORITHMS.md) | Giải thích ngắn gọn kèm đoạn code chính của các thuật toán nhóm tự cài đặt |
+| [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | Nhật ký tiến độ từng ngày, tổng kết phần đã làm được và những việc còn lại |
+| [docs/TEAM_ASSIGNMENT.md](docs/TEAM_ASSIGNMENT.md) | Bảng phân công công việc của 4 thành viên trong nhóm |
+| [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) | Ghi chú các lần nhóm có dùng AI hỗ trợ để tiện kiểm tra và minh bạch |
 
 ---
 
-## 👥 Thành viên nhóm
+<a id="thanh-vien"></a>
+## Thành viên nhóm
 
-| Thành viên | Mã sinh viên | Vai trò | Nhiệm vụ &amp; đóng góp chính | Chữ ký số |
+| Thành viên | MSSV | Vai trò | Công việc chính | Chữ ký số |
 |---|---|---|---|---|
-| **Hoàng Hải** | 25112038 | Nhóm trưởng | Lập kế hoạch ban đầu, phân công công việc và kiểm soát luồng GitHub; cùng xử lý và hoàn thiện phần thuật toán, định hướng chứng minh **Lean 4**; thiết lập quy tắc và điều phối AI; duyệt ý tưởng thiết kế giao diện, báo cáo, slide và bản báo cáo cuối; trực tiếp kiểm thử bộ dữ liệu mẫu. | |
-| **Hà Nguyên** | 25112091 |Thuật toán, API &amp; Duyệt phụ | Cùng Hoàng Hải xử lý, cài đặt phần thuật toán và chứng minh toán học; xây dựng API kết nối giữa `frontend/` và lõi `core/`; thu thập và xử lý dữ liệu ban đầu; giữ quyền duyệt thứ 2 đối với luồng làm việc của nhóm và AI. | |
-| **Triều Nguyên** | 25112092 |Thiết kế, Nội dung &amp; Kiểm thử luồng | Viết khung báo cáo ban đầu, lên ý tưởng slide và kịch bản (script) video báo cáo; đóng góp thiết kế giao diện frontend và thiết kế logo `ExamSched`; chạy kiểm thử luồng hoạt động của nhóm. | |
-| **Trần Đức Anh Minh** | 25112085 | Báo cáo, Slide, Frontend &amp; Lean 4 | Hoàn thiện khung báo cáo, slide trình bày và kịch bản (script) video hoàn chỉnh; cùng Triều Nguyên thiết kế frontend và đóng góp ý tưởng thiết kế; tham gia chứng minh **Lean 4**. | |
+| **Hoàng Hải** | 25112038 | Nhóm trưởng | Lên kế hoạch, chia việc và quản lý GitHub; cùng làm thuật toán và định hướng chứng minh Lean 4; đặt quy tắc dùng AI; duyệt giao diện, báo cáo, slide và tự kiểm thử dữ liệu mẫu. | |
+| **Hà Nguyên** | 25112091 | Thuật toán & API | Cùng Hải viết thuật toán và chứng minh; làm API nối giao diện với phần lõi; thu thập và xử lý dữ liệu ban đầu; duyệt thứ 2 cho luồng làm việc và AI. | |
+| **Triều Nguyên** | 25112092 | Thiết kế & Kiểm thử | Dựng khung báo cáo ban đầu, lên ý tưởng slide và kịch bản video; thiết kế logo và đóng góp giao diện; chạy kiểm thử luồng sử dụng. | |
+| **Minh** | 25112085 | Báo cáo, Slide & Frontend | Hoàn thiện báo cáo, slide và kịch bản video; cùng Triều Nguyên thiết kế giao diện; tham gia chứng minh Lean 4. | |
 
 ---
 
 <div align="center">
-  <sub>ExamSched · Đồ án học phần Toán rời rạc</sub>
+  <sub>ExamSched · Đồ án Toán rời rạc</sub>
 </div>
