@@ -1,5 +1,8 @@
 {
   "name": "ExamSched ",
   "description": "ExamSched — Hệ thống Lập lịch thi, Phân phòng & Coi thi (Toán rời rạc)",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
