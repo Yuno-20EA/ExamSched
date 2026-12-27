@@ -1,12 +1,15 @@
-# Core Algorithms — Verified Code Excerpts (T1–T6, M6, R1)
+# Các thuật toán chính (nhóm tự viết)
 
-Tài liệu này trích xuất trực tiếp các đoạn mã lõi **tự cài đặt 100%** (tuân thủ **R1**: không dùng `NetworkX`, `OR-Tools`, `HiGHS`, `SymPy`, `PuLP`, `scikit-learn` bên ngoài `core/exact/` và `tests/oracle/`).
+Trang này tóm tắt nhanh các thuật toán trong `core/` kèm đoạn code quan trọng. Nhóm tự cài đặt toàn bộ phần lõi — không dùng thư viện giải sẵn (`NetworkX`, `OR-Tools`, `HiGHS`, `PuLP`, `SymPy`, `scikit-learn`) ngoài thư mục đối chứng `core/exact/` và kiểm thử `tests/oracle/`.
+
+![Quy trình xử lý dữ liệu và thuật toán](./diagrams/02-algorithm-pipeline.svg)
 
 ---
 
-## 1. T1 — DSATUR (Tô màu theo độ bão hòa + Lan truyền F2)
-- **Tệp:** [`core/coloring/greedy.py`](../core/coloring/greedy.py#L75-L108)
-- **Độ phức tạp:** $O(|V|^2 + |E|)$
+## 1. Xếp ca không trùng — DSATUR
+- **File:** [`core/coloring/greedy.py`](../core/coloring/greedy.py#L75-L108)
+- **Ý tưởng:** Môn nào đang bị "chặn" nhiều ca nhất thì xếp trước để dễ tìm ca trống; hỗ trợ khóa cứng một số môn trước.
+- **Độ phức tạp:** $O(|V|^2 + |E|)$.
 
 ```python
 def dsatur(
@@ -20,7 +23,7 @@ def dsatur(
     uncolored_deg: list[int] = [graph.degree(v) for v in range(n)]
     uncolored: set[int] = {v for v in range(n) if colors[v] == -1}
 
-    # Propagate preassigned slots into uncolored neighbors' saturation sets.
+    # Đưa các môn đã khóa ca vào tập màu bị chặn của các môn kề nó.
     for u in range(n):
         cu = colors[u]
         if cu != -1:
@@ -47,12 +50,12 @@ def dsatur(
 
 ---
 
-## 2. T1 / M7 — Bron–Kerbosch có Pivot (Cận dưới Clique $\omega(G)$)
-- **Tệp:** [`core/coloring/clique.py`](../core/coloring/clique.py#L45-L105)
-- **Ý tưởng:** Sử dụng bitmask 64/arbitrary-precision int của Python và chọn trục Tomita ($u \in P \cup X$ cực đại hóa $|P \cap N(u)|$) để tìm clique cực đại $\omega(G) \le \chi(G)$.
+## 2. Tìm số ca tối thiểu bắt buộc — Bron–Kerbosch
+- **File:** [`core/coloring/clique.py`](../core/coloring/clique.py#L45-L105)
+- **Ý tưởng:** Tìm nhóm môn lớn nhất mà đôi một đều chung sinh viên (clique $\omega(G)$). Nếu có $k$ môn như vậy thì chắc chắn phải dùng ít nhất $k$ ca. Dùng bitmask và chọn đỉnh trục Tomita để cắt nhánh nhanh hơn.
 
 ```python
-# Tomita pivot selection: choose u in P | X maximizing |P & N(u)|.
+# Chọn đỉnh u trong (P | X) nối với nhiều đỉnh trong P nhất làm trục cắt nhánh.
 px = p_mask | x_mask
 pivot_adj = 0
 best_deg = -1
@@ -71,10 +74,10 @@ while tmp:
 
 ---
 
-## 3. T4 — Chuỗi Kempe & Đánh giá gia tăng $\Delta\Pi$ cục bộ
-- **Tệp:** [`core/metaheuristic/kempe.py`](../core/metaheuristic/kempe.py#L44-L105)
-- **Độ phức tạp:** $O(|H| \cdot \deg_{\max})$ thay vì $O(|E|)$ khi tính lại toàn bộ hàm phạt.
-- **Tăng tốc R8:** Kernel Numba `@njit` + CSR tại [`core/fast_ext/csr_sa.py`](../core/fast_ext/csr_sa.py) đạt **20,96× speedup** (`6.972,10 ms` → `332,58 ms` median, 30 lượt trên 2.419 môn / 30.032 SV).
+## 3. Giảm thi sát giờ — Chuỗi Kempe & tính điểm phạt nhanh
+- **File:** [`core/metaheuristic/kempe.py`](../core/metaheuristic/kempe.py#L44-L105)
+- **Ý tưởng:** Đổi chỗ 2 màu trên một chuỗi môn liên thông để **không bao giờ sinh trùng ca mới**, rồi chỉ tính lại phần điểm phạt bị thay đổi thay vì quét cả đồ thị ($O(|H|\cdot\deg_{\max})$).
+- **Tăng tốc:** Bản Numba + CSR trong [`core/fast_ext/csr_sa.py`](../core/fast_ext/csr_sa.py) nhanh hơn **20,96×** trên dữ liệu lớn (`6.972,10 ms` → `332,58 ms` trung vị).
 
 ```python
 def compute_delta_penalty(
@@ -84,7 +87,7 @@ def compute_delta_penalty(
     color_a: int,
     color_b: int,
 ) -> float:
-    """Compute incremental Delta Pi in O(|H| * deg_max) without scanning full graph."""
+    """Chỉ tính độ chênh điểm phạt quanh các môn nằm trong chuỗi Kempe."""
     if not chain or color_a == color_b:
         return 0.0
     chain_set = set(chain)
@@ -104,10 +107,10 @@ def compute_delta_penalty(
 
 ---
 
-## 4. T2 — Edmonds–Karp Max-Flow & Trích xuất Lát cắt cực tiểu (Min-Cut $S^*$)
-- **Tệp:** [`core/network_flow/edmonds_karp.py`](../core/network_flow/edmonds_karp.py#L47-L110)
-- **Độ phức tạp:** $O(|V||E|^2)$
-- **Kiểm chứng:** 0 sai số trên 50 mạng ngẫu nhiên so với `NetworkX`; `mutmut` đạt **281 killed + 8 timeout / 344 (84,0%)**.
+## 4. Chia phòng & chỉ chỗ thiếu ghế — Edmonds–Karp
+- **File:** [`core/network_flow/edmonds_karp.py`](../core/network_flow/edmonds_karp.py#L47-L110)
+- **Ý tưởng:** Đưa sinh viên từ môn thi vào các phòng còn chỗ bằng đường tăng ngắn nhất (BFS). Khi hết đường tăng mà vẫn còn sinh viên chưa có ghế, phần `reachable` còn lại chính là **Lát cắt cực tiểu (Min-Cut)** chỉ ra nhóm môn/phòng bị nghẽn.
+- **Độ phức tạp:** $O(|V||E|^2)$. Kiểm tra 50 mạng ngẫu nhiên khớp 100% với `NetworkX`.
 
 ```python
 while True:
@@ -128,9 +131,9 @@ while True:
 
     if parent_node[sink] == -1:
         break
-    # Find bottleneck & augment along shortest augmenting path...
+    # Tăng luồng dọc theo đường vừa tìm...
 
-# BFS on final residual graph G_{f*} from source to extract Min-Cut S*.
+# BFS lần cuối từ nguồn để tách nhóm môn/phòng bị thiếu ghế (Min-Cut).
 reachable: set[int] = {source}
 q: deque[int] = deque([source])
 while q:
@@ -144,10 +147,9 @@ return total_flow, reachable
 
 ---
 
-## 5. T3 — Hopcroft–Karp Bipartite Matching
-- **Tệp:** [`core/matching/hopcroft_karp.py`](../core/matching/hopcroft_karp.py#L11-L71)
-- **Độ phức tạp:** $O(|E|\sqrt{|V|})$
-- **Mở rộng cân bằng tải F4:** [`core/matching/circulation.py`](../core/matching/circulation.py) quy bài toán Luồng có cận dưới `[min_shifts, max_shifts]` về Edmonds–Karp tự cài đặt + tìm kiếm nhị phân ép cân bằng tải.
+## 5. Phân công giám thị — Hopcroft–Karp
+- **File:** [`core/matching/hopcroft_karp.py`](../core/matching/hopcroft_karp.py#L11-L71)
+- **Ý tưởng:** Ghép cặp giữa ca thi và giảng viên không bận, độ phức tạp $O(|E|\sqrt{|V|})$. Khi cần chia đều số buổi gác, [`core/matching/circulation.py`](../core/matching/circulation.py) quy về bài toán luồng có cận dưới và tìm kiếm nhị phân.
 
 ```python
 while _bfs():
@@ -159,12 +161,11 @@ return {u: v for u, v in enumerate(pair_u) if v != -1}
 
 ---
 
-## 6. M6 — Chứng minh hình thức Lean 4 (0 `sorry`)
-- **Tệp:** [`lean/ExamSched/Kempe.lean`](../lean/ExamSched/Kempe.lean#L56-L85)
-- **Kiểm tra:** `cd lean && lake build` → **Build completed successfully (4 jobs), 0 `sorry`**.
+## 6. Chứng minh đổi màu chuỗi Kempe — Lean 4
+- **File:** [`lean/ExamSched/Kempe.lean`](../lean/ExamSched/Kempe.lean#L56-L85)
+- **Ý nghĩa:** Máy tính tự kiểm tra lại rằng đổi hai màu `a` và `b` trong một thành phần Kempe `H` thì lịch mới vẫn không có hai môn kề nhau nào trùng giờ. Biên dịch sạch bằng `lake build`, **0 `sorry`**.
 
 ```lean
-/-- Main M6 Theorem: Swapping colors along a Kempe component `H` preserves proper coloring. -/
 theorem kempe_swap_preserves_proper {V : Type u} (G : UndirectedGraph V)
     (c : V → Nat) (a b : Nat) (H : V → Prop) [DecidablePred H]
     (hproper : ProperColoring G c)
@@ -194,8 +195,8 @@ theorem kempe_swap_preserves_proper {V : Type u} (G : UndirectedGraph V)
 
 ---
 
-## 7. Các mô-đun đối chứng & mở rộng khác
-- **T5 (ILP đối chứng):** [`core/exact/ilp_coloring.py`](../core/exact/ilp_coloring.py) — OR-Tools CP-SAT / HiGHS với bất đẳng thức clique & phá đối xứng.
-- **T6 (Sắc số phân số $\chi_f(G)$):** [`core/exact/column_generation.py`](../core/exact/column_generation.py) — Sinh cột Mehrotra–Trick (RMP + MWIS B&B).
-- **Mở rộng 1 (Hàm Theta Lovász $\vartheta(\overline{G})$):** [`core/exact/lovasz_theta.py`](../core/exact/lovasz_theta.py) — LogSumExp + Adam kiểm chứng Định lý Kẹp Sandwich.
-- **Mở rộng 2 (MPP Dynamic Rescheduling):** [`core/metaheuristic/mpp.py`](../core/metaheuristic/mpp.py) — Tối thiểu hóa số sinh viên bị đổi lịch khi gián đoạn ca/phòng.
+## 7. Các file đối chứng & mở rộng
+- [`core/exact/ilp_coloring.py`](../core/exact/ilp_coloring.py) — Chạy đối chứng bằng OR-Tools / HiGHS.
+- [`core/exact/column_generation.py`](../core/exact/column_generation.py) — Tính cận dưới sắc số phân số $\chi_f(G)$.
+- [`core/exact/lovasz_theta.py`](../core/exact/lovasz_theta.py) — Thử nghiệm cận dưới Lovász Theta $\vartheta(\overline{G})$.
+- [`core/metaheuristic/mpp.py`](../core/metaheuristic/mpp.py) — Xếp lại lịch khi có ca thi/phòng thi bị hủy đột xuất, cố gắng ít SV đổi giờ nhất.

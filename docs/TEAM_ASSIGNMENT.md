@@ -1,19 +1,19 @@
-# Bảng Phân Công Nhiệm Vụ (ExamSched — Đề tài 20)
+# Phân công nhóm — ExamSched
 
-> Áp dụng cho nhóm **4 thành viên** theo cấu trúc phân lớp R2 và quy ước Git R9 (`<type>/<member-id>-<short-description>`). Phần mã sinh viên và chữ ký số được lược bỏ theo yêu cầu cập nhật nội bộ.
+Bảng dưới khớp với phần **Thành viên nhóm** trong [`README.md`](../README.md).
 
-## Thành viên & Phân công thực tế
+| Thành viên | MSSV | Vai trò | Công việc chính | Chữ ký số |
+|---|---|---|---|---|
+| **Hoàng Hải** | 25112038 | Nhóm trưởng | Lên kế hoạch, chia việc và quản lý GitHub; cùng làm thuật toán và định hướng chứng minh Lean 4; đặt quy tắc dùng AI; duyệt giao diện, báo cáo, slide và tự kiểm thử dữ liệu mẫu. | |
+| **Hà Nguyên** | 25112091 | Thuật toán & API | Cùng Hải viết thuật toán và chứng minh; làm API nối giao diện với phần lõi; thu thập và xử lý dữ liệu ban đầu; duyệt thứ 2 cho luồng làm việc và AI. | |
+| **Triều Nguyên** | 25112092 | Thiết kế & Kiểm thử | Dựng khung báo cáo ban đầu, lên ý tưởng slide và kịch bản video; thiết kế logo và đóng góp giao diện; chạy kiểm thử luồng sử dụng. | |
+| **Minh** | 25112085 | Báo cáo, Slide & Frontend | Hoàn thiện báo cáo, slide và kịch bản video; cùng Triều Nguyên thiết kế giao diện; tham gia chứng minh Lean 4. | |
 
-| STT | Thành viên | Vai trò | Nhiệm vụ & Đóng góp chính |
-|---|---|---|---|
-| 1 | **Hoàng Hải** | Nhóm trưởng | Lên kế hoạch ban đầu, phân việc và kiểm soát luồng làm việc trên GitHub; cùng xử lý và hoàn thiện phần thuật toán, lên hướng chứng minh Lean 4; đặt quy tắc và điều phối AI; duyệt ý tưởng thiết kế giao diện, báo cáo, slide trình bày và bản báo cáo cuối; trực tiếp kiểm thử bộ dữ liệu mẫu. |
-| 2 | **Hà Nguyên** | Thuật toán, API & Duyệt thứ 2 | Cùng Hoàng Hải xử lý, viết phần thuật toán và chứng minh; viết API liên kết `frontend/` với lõi `core/`; thu thập và xử lý dữ liệu ban đầu; giữ quyền duyệt thứ 2 đối với luồng làm việc của nhóm và AI. |
-| 3 | **Triều Nguyên** | Thiết kế, Nội dung & Kiểm thử luồng | Viết khung báo cáo, lên ý tưởng slide và kịch bản (script) video báo cáo; đóng góp thiết kế giao diện frontend và thiết kế logo `ExamSched`; chạy kiểm thử luồng hoạt động của nhóm. |
-| 4 | **Minh** | Báo cáo, Slide, Frontend & Lean 4 | Hoàn thiện khung báo cáo hoàn chỉnh, slide trình bày và kịch bản (script) video hoàn chỉnh; cùng Triều Nguyên thiết kế mặt frontend và đóng góp ý tưởng thiết kế; tham gia chứng minh Lean 4. |
+## Ai phụ trách phần nào trong mã nguồn
 
-## Đối chiếu phạm vi kỹ thuật theo lớp kiến trúc
-
-- **Lõi thuật toán & chứng minh (`core/`, `lean/`):** Hoàng Hải, Hà Nguyên (cùng Minh tham gia phần chứng minh Lean 4).
-- **Dữ liệu ban đầu & tích hợp API (`core/parsers/`, `backend/`, `server/`):** Hà Nguyên (Hoàng Hải duyệt luồng & kiểm thử bộ mẫu).
-- **Giao diện, logo & kiểm thử luồng (`frontend/`):** Triều Nguyên, Minh (Hoàng Hải duyệt ý tưởng thiết kế).
-- **Quản trị AI, GitHub & nghiệm thu báo cáo/slide/video:** Hoàng Hải duyệt chính, Hà Nguyên duyệt thứ 2; Triều Nguyên dựng khung & ý tưởng, Minh hoàn chỉnh sản phẩm báo cáo/slide/script.
+| Khu vực | Thư mục chính | Người làm chính |
+|---|---|---|
+| Thuật toán & chứng minh | `core/`, `lean/` | Hoàng Hải, Hà Nguyên (Minh cùng làm Lean 4) |
+| Dữ liệu & API | `core/parsers/`, `backend/`, `server/` | Hà Nguyên |
+| Giao diện & logo | `frontend/` | Triều Nguyên, Minh (Hoàng Hải duyệt thiết kế) |
+| Kiểm thử & báo cáo | `tests/`, `benchmarks/`, `docs/`, `reports/` | Cả nhóm (Hoàng Hải duyệt chính, Hà Nguyên duyệt phụ) |
