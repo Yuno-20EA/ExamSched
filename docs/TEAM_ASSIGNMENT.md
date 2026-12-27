@@ -14,6 +14,6 @@ Bảng dưới khớp với phần **Thành viên nhóm** trong [`README.md`](..
 | Khu vực | Thư mục chính | Người làm chính |
 |---|---|---|
 | Thuật toán & chứng minh | `core/`, `lean/` | Hoàng Hải, Hà Nguyên (Minh cùng làm Lean 4) |
-| Dữ liệu & API | `core/parsers/`, `backend/`, `server/` | Hà Nguyên |
+| Dữ liệu & API | `core/parsers/`, `backend/`, `server/` | Hoàng Hải,Hà Nguyên |
 | Giao diện & logo | `frontend/` | Triều Nguyên, Minh (Hoàng Hải duyệt thiết kế) |
 | Kiểm thử & báo cáo | `tests/`, `benchmarks/`, `docs/`, `reports/` | Cả nhóm (Hoàng Hải duyệt chính, Hà Nguyên duyệt phụ) |
