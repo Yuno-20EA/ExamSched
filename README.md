@@ -153,7 +153,7 @@ npm run build
 |---|---|---|---|---|
 | **Hoàng Hải** | 25112038 | Nhóm trưởng | Lên kế hoạch, chia việc và quản lý GitHub; cùng làm thuật toán và định hướng chứng minh Lean 4; đặt quy tắc dùng AI; duyệt giao diện, báo cáo, slide và tự kiểm thử dữ liệu mẫu. | Hải |
 | **Hà Nguyên** | 25112091 | Thuật toán & API | Cùng Hải viết thuật toán và chứng minh; làm API nối giao diện với phần lõi; thu thập và xử lý dữ liệu ban đầu; duyệt thứ 2 cho luồng làm việc và AI. | |
-| **Triều Nguyên** | 25112092 | Thiết kế & Kiểm thử | Dựng khung báo cáo ban đầu, lên ý tưởng slide và kịch bản video; thiết kế logo và đóng góp giao diện; chạy kiểm thử luồng sử dụng. | |
+| **Triều Nguyên** | 25112092 | Thiết kế & Kiểm thử | Dựng khung báo cáo ban đầu, lên ý tưởng slide và kịch bản video; thiết kế logo và đóng góp giao diện; chạy kiểm thử luồng sử dụng. | Nguyên|
 | **Minh** | 25112085 | Báo cáo, Slide & Frontend | Hoàn thiện báo cáo, slide và kịch bản video; cùng Triều Nguyên thiết kế giao diện; tham gia chứng minh Lean 4. | |
 
 ---
