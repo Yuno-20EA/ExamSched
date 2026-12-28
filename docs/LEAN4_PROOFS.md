@@ -29,7 +29,7 @@ ColoringBounds     ILPColoring  FractionalBound  ConstraintsMPP
 
 ---
 
-## 2. Hai "mẹo" kỹ thuật giúp chứng minh gọn và không bị lỗi
+## 2. Hai mẹo kỹ thuật giúp chứng minh gọn và không bị lỗi
 
 Trước khi đi vào từng thuật toán, có hai cách xử lý nhỏ nhưng rất hiệu quả giúp nhóm viết sạch hoàn toàn bằng Lean 4 thuần:
 
