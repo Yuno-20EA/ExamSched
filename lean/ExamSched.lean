@@ -1,1 +1,7 @@
 import ExamSched.Kempe
+import ExamSched.ColoringBounds
+import ExamSched.NetworkFlow
+import ExamSched.BipartiteMatching
+import ExamSched.ILPColoring
+import ExamSched.FractionalBound
+import ExamSched.ConstraintsMPP

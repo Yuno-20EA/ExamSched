@@ -161,9 +161,19 @@ return {u: v for u, v in enumerate(pair_u) if v != -1}
 
 ---
 
-## 6. Chứng minh đổi màu chuỗi Kempe — Lean 4
-- **File:** [`lean/ExamSched/Kempe.lean`](../lean/ExamSched/Kempe.lean#L56-L85)
-- **Ý nghĩa:** Máy tính tự kiểm tra lại rằng đổi hai màu `a` và `b` trong một thành phần Kempe `H` thì lịch mới vẫn không có hai môn kề nhau nào trùng giờ. Biên dịch sạch bằng `lake build`, **0 `sorry`**.
+## 6. Kiểm chứng hình thức bằng Lean 4 thuần (T1–T6, F6/MPP)
+- **Thư mục:** [`lean/ExamSched/`](../lean/ExamSched/) (gom import tại [`lean/ExamSched.lean`](../lean/ExamSched.lean), giữ nguyên **Lean 4 v4.34.0 thuần**, không thêm Mathlib).
+- **Ý nghĩa:** Mọi mệnh đề dùng để bảo vệ tính đúng đắn, cận dưới và chứng nhận tối ưu đều được viết thành định lý Lean 4 để CI GitHub (`lean-proofs`) kiểm tra tự động qua `lake build` và quét **0 `sorry`**.
+
+| Cụm | File Lean 4 | Các định lý chính |
+|---|---|---|
+| **T1** (DSATUR, Clique, B&B) | [`ColoringBounds.lean`](../lean/ExamSched/ColoringBounds.lean) | Nguyên lý Chuồng bồ câu (`pigeonhole_nat`), cận dưới Clique (`clique_le_k_coloring`), chứng nhận tối ưu (`optimality_certificate`), bất biến tô màu tham lam (`greedy_step_preserves_partial`), cắt nhánh an toàn (`bnb_prune_sound`) |
+| **T2** (Edmonds–Karp) | [`NetworkFlow.lean`](../lean/ExamSched/NetworkFlow.lean) | Bảo toàn luồng qua lát cắt (`cut_flow_balance`), đối ngẫu yếu (`weak_duality`), chứng nhận Max-Flow = Min-Cut (`max_flow_eq_min_cut_optimal`), điều kiện dừng đồ thị thặng dư (`residual_cut_is_optimal`), chứng minh thiếu phòng (`min_cut_proves_room_shortage`) |
+| **T3** (Hopcroft–Karp, Hall) | [`BipartiteMatching.lean`](../lean/ExamSched/BipartiteMatching.lean) | Triệt tiêu tự coi thi F4 (`zero_self_proctoring`), chiều cần Định lý Hall (`hall_necessity`), đối ngẫu yếu ghép cặp–phủ đỉnh (`matching_le_vertex_cover`), tăng lực lượng đường tăng (`augmenting_path_increases_cardinality`), cận cân bằng tải (`load_balance_lower_bound`) |
+| **T4** (Chuỗi Kempe) | [`Kempe.lean`](../lean/ExamSched/Kempe.lean) | Tính đối hợp (`kempe_swap_involutive`) và bảo toàn lịch hợp lệ (`kempe_swap_preserves_proper`) |
+| **T5** (Đối chứng ILP) | [`ILPColoring.lean`](../lean/ExamSched/ILPColoring.lean) | Tính hợp lệ của bất đẳng thức Clique (`clique_cut_valid`), trích xuất lịch hợp lệ từ nghiệm ILP (`ilp_extract_is_kcoloring`), bảo toàn qua hoán vị màu phá đối xứng (`perm_preserves_kcoloring`, `swap_labels_preserves_kcoloring`) |
+| **T6** (Sắc số phân số) | [`FractionalBound.lean`](../lean/ExamSched/FractionalBound.lean) | Cận dưới đối ngẫu dạng khử mẫu `q·∑y ≤ W·θ` (`dual_lower_bound_cleared`), định lý kẹp `ω(G) ≤ χf(G) ≤ χ(G)` (`clique_le_fractional`, `proper_coloring_gives_fractional`), chặn dưới làm tròn lên (`ceil_bound_blocks_smaller_k`) |
+| **F6 / MPP** (Ràng buộc & dời lịch) | [`ConstraintsMPP.lean`](../lean/ExamSched/ConstraintsMPP.lean) | Tương đương 0 vi phạm 5 nhóm ràng buộc cứng (`hard_violations_zero_iff`), cấm trùng ngày F6 (`f6_no_same_day_conflict`), Kempe bảo toàn ca khóa (`kempe_swap_preserves_fixed_and_proper`), cận dưới số SV bị ảnh hưởng (`mpp_affected_students_lower_bound`), tính ổn định cục bộ (`unchanged_student_unaffected`) |
 
 ```lean
 theorem kempe_swap_preserves_proper {V : Type u} (G : UndirectedGraph V)
@@ -192,6 +202,8 @@ theorem kempe_swap_preserves_proper {V : Type u} (G : UndirectedGraph V)
   · simp only [hu, hv, ↓reduceIte]
     exact hproper hadj
 ```
+
+> Lưu ý: `Kempe.lean` đã qua `lake build` trước đó. Sáu file mới (`ColoringBounds`, `NetworkFlow`, `BipartiteMatching`, `ILPColoring`, `FractionalBound`, `ConstraintsMPP`) đã được quét tĩnh sạch **0 `sorry`**, cần chạy `lake build` trên máy local có Lean 4 v4.34.0 hoặc qua GitHub Actions (`lean-proofs`) để xác nhận biên dịch cuối cùng.
 
 ---
 
