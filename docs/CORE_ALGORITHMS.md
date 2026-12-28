@@ -163,6 +163,7 @@ return {u: v for u, v in enumerate(pair_u) if v != -1}
 
 ## 6. Kiểm chứng hình thức bằng Lean 4 thuần (T1–T6, F6/MPP)
 - **Thư mục:** [`lean/ExamSched/`](../lean/ExamSched/) (gom import tại [`lean/ExamSched.lean`](../lean/ExamSched.lean), giữ nguyên **Lean 4 v4.34.0 thuần**, không thêm Mathlib).
+- **Giải thích dễ hiểu cách chứng minh:** xem [`docs/LEAN4_PROOFS.md`](./LEAN4_PROOFS.md).
 - **Ý nghĩa:** Mọi mệnh đề dùng để bảo vệ tính đúng đắn, cận dưới và chứng nhận tối ưu đều được viết thành định lý Lean 4 để CI GitHub (`lean-proofs`) kiểm tra tự động qua `lake build` và quét **0 `sorry`**.
 
 | Cụm | File Lean 4 | Các định lý chính |
