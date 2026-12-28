@@ -1,6 +1,4 @@
-# Giải thích ngắn gọn cách chứng minh các thuật toán trong Lean 4
-
-Tài liệu này tóm tắt **bằng lời dễ hiểu** cách nhóm chứng minh tính đúng đắn cho toàn bộ thuật toán trong ExamSched bằng **Lean 4** (từ `T1` đến `T6`, kèm `F6` và `MPP`). Bạn có thể dùng nội dung này để đưa thẳng vào báo cáo học phần hoặc chuẩn bị khi bảo vệ.
+# Giải thích ngắn gọn ý tưởng chứng minh các thuật toán trong Lean 4
 
 ---
 
